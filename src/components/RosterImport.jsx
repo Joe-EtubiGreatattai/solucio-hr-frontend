@@ -7,7 +7,7 @@ import { matchStaff, readRoster } from '../lib/rosterImport';
 import { ymd } from '../lib/format';
 import { Button, Field, Modal } from './ui';
 
-const SHIFT_TYPES = { morning: 'Morning', evening: 'Evening', custom: 'Other hours' };
+const SHIFT_TYPES = { morning: 'Morning', evening: 'Evening', night: 'Night', custom: 'Other hours' };
 
 // Upload a roster PDF in the printed layout, check what was read, then create the shifts.
 export default function RosterImport({ open, onClose, roster, presets, onDone }) {

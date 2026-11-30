@@ -6,7 +6,7 @@ import useFetch from '../lib/useFetch';
 import { Button, Field, IconButton, Modal } from './ui';
 import { titleCase } from '../lib/format';
 
-const SHIFTS = ['morning', 'evening', 'custom'];
+const SHIFTS = ['morning', 'evening', 'night', 'custom'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // Minimum safe staffing per department and shift. Rosters and the dashboard flag anything below it.

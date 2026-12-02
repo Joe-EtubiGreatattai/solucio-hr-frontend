@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CaseSensitive, FileDown, FileUp, Plus, Send, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, CaseSensitive, FileDown, FileUp, Pencil, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { toastError } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
@@ -110,6 +110,41 @@ function AssignModal({ open, onClose, roster, presets, preset: initial, onSaved 
   );
 }
 
+// Edit a roster's own details (title, department, dates, notes).
+function RosterEditModal({ open, onClose, roster, onSaved }) {
+  const [form, setForm] = useState({ title: '', department: '', startDate: '', endDate: '', notes: '' });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open && roster) setForm({ title: roster.title || '', department: roster.department || '', startDate: ymd(roster.startDate), endDate: ymd(roster.endDate), notes: roster.notes || '' });
+  }, [open, roster]);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { data } = await api.put(`/rosters/${roster._id}`, form);
+      toast.success('Roster updated');
+      onSaved?.(data);
+      onClose();
+    } catch (err) { toastError(err); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open={open} onClose={onClose} title="Edit roster" size="md"
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button form="roster-edit-form" loading={busy}>Save changes</Button></>}>
+      <form id="roster-edit-form" onSubmit={submit} className="space-y-3">
+        <Field label="Title"><input className="input" required value={form.title} onChange={set('title')} /></Field>
+        <Field label="Department"><input className="input" value={form.department} onChange={set('department')} /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Start date"><input type="date" className="input" required value={form.startDate} onChange={set('startDate')} /></Field>
+          <Field label="End date"><input type="date" className="input" required value={form.endDate} onChange={set('endDate')} /></Field>
+        </div>
+        <Field label="Notes (optional)"><input className="input" value={form.notes} onChange={set('notes')} /></Field>
+        {roster?.status === 'published' && <p className="text-xs text-amber-700">This roster is published — unpublish it first to change its dates or department.</p>}
+      </form>
+    </Modal>
+  );
+}
+
 export default function RosterDetail() {
   const { id } = useParams();
   const { data, loading, reload } = useFetch(`/rosters/${id}`);
@@ -126,6 +161,14 @@ export default function RosterDetail() {
   const [printing, setPrinting] = useState(false);
   const [lettersOpen, setLettersOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [editRoster, setEditRoster] = useState(false);
+  const [shiftForm, setShiftForm] = useState(null); // editable copy of the selected shift
+  const [savingShift, setSavingShift] = useState(false);
+
+  // Load the clicked shift into an editable form.
+  useEffect(() => {
+    setShiftForm(selected ? { shiftType: selected.shiftType, startTime: selected.startTime || '', endTime: selected.endTime || '', unit: selected.unit || '', notes: selected.notes || '' } : null);
+  }, [selected]);
 
   // The roster as a printable PDF, with approved leave highlighted in the OFF columns.
   const downloadPdf = async () => {
@@ -178,6 +221,25 @@ export default function RosterDetail() {
     undo.remove({ id: s._id, url: `/rosters/shifts/${s._id}`, message: `${fullName(s.user)}'s ${titleCase(s.shiftType).toLowerCase()} shift removed` });
   };
 
+  // Save edits to the selected shift. Only send fields that actually changed, so an unchanged save
+  // doesn't trip the backend's "shift has started / has attendance" schedule locks.
+  const saveShift = async () => {
+    if (!selected || !shiftForm) return;
+    const body = {};
+    for (const k of ['shiftType', 'startTime', 'endTime', 'unit', 'notes']) {
+      if ((shiftForm[k] || '') !== (selected[k] || '')) body[k] = shiftForm[k];
+    }
+    if (!Object.keys(body).length) { setSelected(null); return; }
+    setSavingShift(true);
+    try {
+      await api.put(`/rosters/shifts/${selected._id}`, body);
+      toast.success('Shift updated');
+      setSelected(null);
+      reload();
+      reloadCoverage();
+    } catch (e) { toastError(e); } finally { setSavingShift(false); }
+  };
+
   // Month labels across the top so long rosters are easy to scan.
   const months = dates.reduce((acc, d) => {
     const label = new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -208,6 +270,7 @@ export default function RosterDetail() {
         title={<span className="flex items-center gap-3">{roster.title} <Badge status={roster.status} /></span>}
         subtitle={`${fmtDate(roster.startDate)} – ${fmtDate(roster.endDate)} · ${roster.department || 'All departments'} · ${shifts.length} shifts, ${rows.length} staff`}
         actions={<>
+          <Button variant="secondary" onClick={() => setEditRoster(true)}><Pencil className="h-4 w-4" /> Edit</Button>
           <Button variant="secondary" onClick={() => setImportOpen(true)}><FileUp className="h-4 w-4" /> Import</Button>
           <Button variant="secondary" disabled={!shifts.length} onClick={() => setLettersOpen(true)}><CaseSensitive className="h-4 w-4" /> Letters</Button>
           <Button variant="secondary" loading={printing} disabled={!shifts.length} onClick={downloadPdf}><FileDown className="h-4 w-4" /> Download PDF</Button>
@@ -283,18 +346,38 @@ export default function RosterDetail() {
 
       <AssignModal open={!!assign} preset={assign} onClose={() => setAssign(null)} roster={roster} presets={presets} onSaved={reload} />
 
-      <Modal open={!!selected} onClose={() => setSelected(null)} title="Shift details" size="sm"
-        footer={<><Button variant="danger" onClick={() => removeShift(selected)}><Trash2 className="h-4 w-4" /> Remove shift</Button><Button variant="secondary" onClick={() => setSelected(null)}>Close</Button></>}>
-        {selected && (
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between"><dt className="text-slate-500"><Term>Staff</Term></dt><dd className="font-medium">{fullName(selected.user)}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-500"><Term>Date</Term></dt><dd className="font-medium">{fmtDate(selected.startAt)}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-500"><Term>Shift</Term></dt><dd className="font-medium">{titleCase(selected.shiftType)} · {selected.startTime}–{selected.endTime}</dd></div>
-            {selected.unit && <div className="flex justify-between"><dt className="text-slate-500"><Term>Unit</Term></dt><dd className="font-medium">{selected.unit}</dd></div>}
-            {selected.notes && <div className="flex justify-between"><dt className="text-slate-500"><Term>Notes</Term></dt><dd className="font-medium">{selected.notes}</dd></div>}
-          </dl>
+      <Modal open={!!selected} onClose={() => setSelected(null)} title="Edit shift" size="md"
+        footer={<>
+          <Button variant="danger" onClick={() => removeShift(selected)}><Trash2 className="h-4 w-4" /> Remove</Button>
+          <span className="flex-1" />
+          <Button variant="secondary" onClick={() => setSelected(null)}>Close</Button>
+          <Button loading={savingShift} onClick={saveShift}>Save changes</Button>
+        </>}>
+        {selected && shiftForm && (
+          <div className="space-y-3 text-sm">
+            <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2">
+              <span className="text-slate-500">{fullName(selected.user)}</span>
+              <span className="font-medium">{fmtDate(selected.startAt)}</span>
+            </div>
+            <Field label="Shift type">
+              <div className="flex flex-wrap gap-1.5">
+                {[...Object.entries(presets || {}), ['custom', { label: 'Other hours' }]].map(([k, v]) => (
+                  <button type="button" key={k} aria-pressed={shiftForm.shiftType === k}
+                    onClick={() => setShiftForm({ ...shiftForm, shiftType: k, ...(k === 'custom' ? {} : { startTime: presets[k]?.start || '', endTime: presets[k]?.end || '' }) })}
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs ${shiftForm.shiftType === k ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-slate-200'}`}>{v.label}</button>
+                ))}
+              </div>
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Start time"><input type="time" className="input" value={shiftForm.startTime} onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })} /></Field>
+              <Field label="End time"><input type="time" className="input" value={shiftForm.endTime} onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })} /></Field>
+            </div>
+            <Field label="Unit / ward (optional)"><input className="input" value={shiftForm.unit} onChange={(e) => setShiftForm({ ...shiftForm, unit: e.target.value })} /></Field>
+            <Field label="Notes (optional)"><input className="input" value={shiftForm.notes} onChange={(e) => setShiftForm({ ...shiftForm, notes: e.target.value })} /></Field>
+          </div>
         )}
       </Modal>
+      <RosterEditModal open={editRoster} roster={roster} onClose={() => setEditRoster(false)} onSaved={() => { reload(); reloadCoverage(); }} />
       <RosterLetters open={lettersOpen} onClose={() => setLettersOpen(false)} roster={roster} shifts={shifts} onSaved={reload} />
       <RosterImport open={importOpen} onClose={() => setImportOpen(false)} roster={roster} presets={presets} onDone={() => { reload(); reloadCoverage(); }} />
     </div>

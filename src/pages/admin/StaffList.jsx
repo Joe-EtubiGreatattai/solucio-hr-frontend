@@ -11,13 +11,13 @@ import { useConfirm } from '../../components/Confirm';
 import useDebounced from '../../lib/useDebounced';
 import { Term } from '../../components/InfoTip';
 import { useAuth } from '../../context/AuthContext';
-import { ACCESS_LABEL, ACCESS_OPTIONS, accessOf } from '../../lib/access';
+import { ACCESS_LABEL, ACCESS_OPTIONS, accessOf, canAccess } from '../../lib/access';
 
 const blank = {
   firstName: '', lastName: '', email: '', password: '', access: 'staff', department: '', jobTitle: '',
-  employmentType: 'full_time', phone: '', dateJoined: ymd(), status: 'active', leaveBalance: 21,
+  employmentType: 'full_time', phone: '', dateJoined: ymd(), status: 'active', leaveBalance: 14,
   position: '', grade: '', manager: '', probationEndDate: '', contractEndDate: '', plannedExitDate: '',
-  payrollAccess: false, emrRoles: [], rosterAliases: '',
+  payrollAccess: false, emrRoles: [], rosterAliases: '', exitReason: '', isDepartmentHead: false,
 };
 
 const EMR_ROLES = [['reception', 'Reception'], ['nurse', 'Nurse'], ['doctor', 'Doctor'], ['lab', 'Lab'], ['pharmacy', 'Pharmacy'], ['cashier', 'Cashier'], ['billing', 'Billing officer'], ['admin', 'EMR admin']];
@@ -32,6 +32,8 @@ const toForm = (staff) => ({
   dateJoined: dateOf(staff.dateJoined), probationEndDate: dateOf(staff.probationEndDate),
   contractEndDate: dateOf(staff.contractEndDate), plannedExitDate: dateOf(staff.plannedExitDate),
   rosterAliases: (staff.rosterAliases || []).join(', '),
+  exitReason: staff.exitReason || '',
+  isDepartmentHead: !!staff.isDepartmentHead,
 });
 
 export function StaffFormModal({ open, onClose, staff, onSaved }) {
@@ -115,6 +117,12 @@ export function StaffFormModal({ open, onClose, staff, onSaved }) {
             {people.filter((p) => p._id !== staff?._id).map((p) => <option key={p._id} value={p._id}>{p.firstName} {p.lastName} · {p.jobTitle || '—'}</option>)}
           </select>
         </Field>
+        <Field label="Head of department" hint="Day-to-day requests from this department go to the head first, who forwards them to HR.">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={!!form.isDepartmentHead} onChange={(e) => setForm({ ...form, isDepartmentHead: e.target.checked })} />
+            Head of {form.department || 'their department'}
+          </label>
+        </Field>
         <Field label="Employment type">
           <select className="input" value={form.employmentType} onChange={set('employmentType')}>
             {['full_time', 'part_time', 'contract', 'locum', 'intern'].map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
@@ -155,9 +163,17 @@ export function StaffFormModal({ open, onClose, staff, onSaved }) {
         <Field label="Date joined"><input type="date" className="input" value={form.dateJoined} onChange={set('dateJoined')} /></Field>
         <Field label="Status">
           <select className="input" value={form.status} onChange={set('status')}>
-            {['active', 'on_leave', 'suspended', 'inactive'].map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
+            {['active', 'on_leave', 'suspended', 'inactive']
+              // "Disengaged" (inactive) is only offered to people allowed to disengage staff.
+              .filter((t) => t !== 'inactive' || canAccess(me, 'disengage') || form.status === 'inactive')
+              .map((t) => <option key={t} value={t}>{t === 'inactive' ? 'disengaged' : t.replace('_', ' ')}</option>)}
           </select>
         </Field>
+        {form.status === 'inactive' && (
+          <Field label="Reason for disengagement" hint="Required. Recorded on the staff member's record.">
+            <input className="input" required value={form.exitReason} onChange={set('exitReason')} placeholder="e.g. Resignation, end of contract, dismissal (gross misconduct)" />
+          </Field>
+        )}
         <Field label="Annual leave balance (days)"><input type="number" className="input" value={form.leaveBalance} onChange={set('leaveBalance')} /></Field>
         <div className="grid grid-cols-1 gap-4 rounded-2xl bg-slate-50 p-4 sm:col-span-2 sm:grid-cols-3">
           <p className="label sm:col-span-3">Employment dates</p>

@@ -28,6 +28,7 @@ import AdminNotes from './pages/admin/AdminNotes';
 import AnonymousInbox from './pages/admin/AnonymousInbox';
 import CheckInDesk from './pages/admin/CheckInDesk';
 import AdminAccess from './pages/admin/AdminAccess';
+import StaffApp from './pages/admin/StaffApp.jsx';
 import CheckIn from './pages/staff/CheckIn';
 import Kiosk from './pages/staff/Kiosk';
 import Policies from './pages/staff/Policies';
@@ -152,6 +153,7 @@ export default function App() {
         <Route path="admin/compliance" element={<Compliance />} />
         <Route path="admin/audit" element={<RequireArea area="audit"><AuditTrail /></RequireArea>} />
         <Route path="admin/access" element={<RequireArea area="admins"><AdminAccess /></RequireArea>} />
+        <Route path="admin/staff-app" element={<RequireArea area="admins"><StaffApp /></RequireArea>} />
         <Route path="admin/recruitment" element={<Recruitment />} />
         <Route path="admin/recruitment/:id" element={<RecruitmentPipeline />} />
         <Route path="admin/onboarding" element={<AdminOnboarding />} />

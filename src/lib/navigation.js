@@ -1,7 +1,7 @@
 import {
   Award, Banknote, BarChart3, Briefcase, HeartHandshake, Scale, Building2, ClipboardList, GraduationCap, Target, CalendarRange, ClipboardCheck, FileCheck2, History, Inbox, LayoutDashboard, Megaphone,
   KeyRound, MessageSquareWarning, NotebookPen, QrCode, ShieldCheck, TrendingUp, Users,
-  BookOpen, CalendarCheck, DoorOpen, Home, Mail, MessagesSquare, Rocket, Search,
+  BookOpen, CalendarCheck, DoorOpen, Home, Mail, MessagesSquare, Rocket, Search, Smartphone,
 } from 'lucide-react';
 
 // Admin sidebar, grouped by HR function. Each module adds its entries here.
@@ -35,6 +35,7 @@ export const ADMIN_NAV = [
     { to: '/admin/attendance', label: 'Attendance', icon: ClipboardCheck },
     { to: '/admin/check-in-desk', label: 'Check-in', icon: QrCode, badge: 'desk' },
     { to: '/admin/requests', label: 'Requests', icon: Inbox, badge: 'requests' },
+    { to: '/admin/staff-app', label: 'Staff app', icon: Smartphone, area: 'admins' },
   ] },
   { title: 'Engagement & relations', items: [
     { to: '/admin/engagement', label: 'Engagement', icon: HeartHandshake, badge: 'exits' },

@@ -15,7 +15,9 @@ export default function StaffApp() {
   const ask = useConfirm();
   const fileRef = useRef(null);
   const [form, setForm] = useState({ name: 'Solucio Check-in', version: '', notes: '' });
+  const [mode, setMode] = useState('file'); // 'file' | 'link'
   const [file, setFile] = useState(null);
+  const [linkUrl, setLinkUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null); // 0–100 while uploading
   const [uploadError, setUploadError] = useState(null); // { message, at }
@@ -31,22 +33,25 @@ export default function StaffApp() {
 
   const upload = async (e) => {
     e.preventDefault();
-    if (!file) { toast.error('Choose an .apk file first'); return; }
+    if (mode === 'file' && !file) { toast.error('Choose an .apk file first'); return; }
+    if (mode === 'link' && !/^https?:\/\/.+/i.test(linkUrl.trim())) { toast.error('Paste a valid download link'); return; }
     clearError();
     setBusy(true);
-    setProgress(0);
+    setProgress(mode === 'file' ? 0 : null);
     try {
       const fd = new FormData();
-      fd.append('apk', file);
+      if (mode === 'file') fd.append('apk', file);
+      else fd.append('externalUrl', linkUrl.trim());
       fd.append('name', form.name);
       fd.append('version', form.version);
       fd.append('notes', form.notes);
       await api.post('/app-releases', fd, {
-        onUploadProgress: (ev) => { if (ev.total) setProgress(Math.round((ev.loaded * 100) / ev.total)); },
+        onUploadProgress: (ev) => { if (mode === 'file' && ev.total) setProgress(Math.round((ev.loaded * 100) / ev.total)); },
       });
-      toast.success('App uploaded. Publish it to notify staff.');
+      toast.success(mode === 'file' ? 'App uploaded. Publish it to notify staff.' : 'Link saved. Publish it to notify staff.');
       setForm({ name: 'Solucio Check-in', version: '', notes: '' });
       setFile(null);
+      setLinkUrl('');
       if (fileRef.current) fileRef.current.value = '';
       reload();
     } catch (err) {
@@ -106,10 +111,22 @@ export default function StaffApp() {
           <Field label="App name"><input className="input" value={form.name} onChange={set('name')} /></Field>
           <Field label="Version" hint="e.g. 1.0.0"><input className="input" value={form.version} onChange={set('version')} placeholder="1.0.0" /></Field>
           <Field label="Release notes (optional)" className="sm:col-span-2"><input className="input" value={form.notes} onChange={set('notes')} placeholder="What's new in this version" /></Field>
-          <Field label="APK file" className="sm:col-span-2" hint="Android .apk, up to 200MB">
-            <input ref={fileRef} type="file" accept=".apk,application/vnd.android.package-archive" className="input" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            {file ? <p className="mt-1 text-xs text-slate-500">{file.name} · {mb(file.size)}</p> : null}
-          </Field>
+          <div className="sm:col-span-2">
+            <div className="mb-2 inline-flex rounded-xl border border-slate-200 p-1 text-sm">
+              <button type="button" onClick={() => setMode('file')} className={`rounded-lg px-3 py-1.5 ${mode === 'file' ? 'bg-brand-600 text-white' : 'text-slate-600'}`}>Upload file</button>
+              <button type="button" onClick={() => setMode('link')} className={`rounded-lg px-3 py-1.5 ${mode === 'link' ? 'bg-brand-600 text-white' : 'text-slate-600'}`}>Paste a link</button>
+            </div>
+            {mode === 'file' ? (
+              <Field label="APK file" hint="Android .apk, up to 200MB">
+                <input ref={fileRef} type="file" accept=".apk,application/vnd.android.package-archive" className="input" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+                {file ? <p className="mt-1 text-xs text-slate-500">{file.name} · {mb(file.size)}</p> : null}
+              </Field>
+            ) : (
+              <Field label="Download link" hint="Paste a Google Drive (or other) link to the .apk. Make sure the link is set so anyone with it can download.">
+                <input className="input" type="url" inputMode="url" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://drive.google.com/file/d/…/view?usp=sharing" />
+              </Field>
+            )}
+          </div>
           {busy && progress != null ? (
             <div className="sm:col-span-2">
               <div className="mb-1 flex justify-between text-xs text-slate-500">
@@ -122,7 +139,7 @@ export default function StaffApp() {
             </div>
           ) : null}
           <div className="sm:col-span-2">
-            <Button loading={busy} disabled={!file}><UploadCloud className="h-4 w-4" /> {busy ? 'Uploading…' : 'Upload'}</Button>
+            <Button loading={busy} disabled={mode === 'file' ? !file : !linkUrl.trim()}><UploadCloud className="h-4 w-4" /> {busy ? 'Saving…' : mode === 'file' ? 'Upload' : 'Save link'}</Button>
           </div>
         </form>
       </Card>
@@ -140,9 +157,10 @@ export default function StaffApp() {
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-slate-800">{r.name}{r.version ? ` · v${r.version}` : ''}</p>
                     {r.published ? <Badge color="green">Published</Badge> : <Badge color="amber">Draft</Badge>}
+                    {r.externalUrl ? <Badge color="blue">Link</Badge> : null}
                   </div>
                   <p className="text-xs text-slate-500">
-                    {mb(r.size)} · uploaded {fmtDate(r.createdAt)}{r.uploadedBy ? ` by ${r.uploadedBy.firstName} ${r.uploadedBy.lastName}` : ''}
+                    {r.externalUrl ? 'External link' : mb(r.size)} · added {fmtDate(r.createdAt)}{r.uploadedBy ? ` by ${r.uploadedBy.firstName} ${r.uploadedBy.lastName}` : ''}
                     {r.published ? ` · ${r.downloads || 0} download${r.downloads === 1 ? '' : 's'}` : ''}
                   </p>
                   {r.notes ? <p className="mt-1 text-sm text-slate-600">{r.notes}</p> : null}

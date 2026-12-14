@@ -17,7 +17,7 @@ const blank = {
   firstName: '', lastName: '', email: '', password: '', access: 'staff', department: '', jobTitle: '',
   employmentType: 'full_time', phone: '', dateJoined: ymd(), status: 'active', leaveBalance: 14,
   position: '', grade: '', manager: '', probationEndDate: '', contractEndDate: '', plannedExitDate: '',
-  payrollAccess: false, emrRoles: [], rosterAliases: '', exitReason: '', isDepartmentHead: false,
+  payrollAccess: false, emrRoles: [], rosterAliases: '', exitReason: '', isDepartmentHead: false, jobRoles: [],
 };
 
 const EMR_ROLES = [['reception', 'Reception'], ['nurse', 'Nurse'], ['doctor', 'Doctor'], ['lab', 'Lab'], ['pharmacy', 'Pharmacy'], ['cashier', 'Cashier'], ['billing', 'Billing officer'], ['admin', 'EMR admin']];
@@ -34,6 +34,7 @@ const toForm = (staff) => ({
   rosterAliases: (staff.rosterAliases || []).join(', '),
   exitReason: staff.exitReason || '',
   isDepartmentHead: !!staff.isDepartmentHead,
+  jobRoles: staff.jobRoles || [],
 });
 
 export function StaffFormModal({ open, onClose, staff, onSaved }) {
@@ -46,7 +47,15 @@ export function StaffFormModal({ open, onClose, staff, onSaved }) {
   const { data: people } = useFetch('/users/directory', { initial: [] });
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
+  const [roleInput, setRoleInput] = useState('');
   const [lastKey, setLastKey] = useState(null);
+
+  const addRole = (raw) => {
+    const v = (raw ?? roleInput).trim();
+    setRoleInput('');
+    if (v && !form.jobRoles.includes(v)) setForm((f) => ({ ...f, jobRoles: [...f.jobRoles, v] }));
+  };
+  const removeRole = (r) => setForm((f) => ({ ...f, jobRoles: f.jobRoles.filter((x) => x !== r) }));
   const key = open ? staff?._id || 'new' : null;
   if (key !== lastKey) {
     setLastKey(key);
@@ -102,6 +111,23 @@ export function StaffFormModal({ open, onClose, staff, onSaved }) {
         <Field label="Job title / category">
           <input className="input" list="jobtitles" value={form.jobTitle} disabled={!!form.position} onChange={set('jobTitle')} />
           <datalist id="jobtitles">{meta.jobTitles.map((d) => <option key={d} value={d} />)}</datalist>
+        </Field>
+        <Field label="Other job roles" className="sm:col-span-2" hint="Roles this person also performs, e.g. Front desk, Phlebotomist. Press Enter to add each.">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 focus-within:border-brand-400">
+            {form.jobRoles.map((r) => (
+              <span key={r} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-sm text-brand-800">
+                {r}
+                <button type="button" aria-label={`Remove ${r}`} onClick={() => removeRole(r)} className="leading-none text-brand-500 hover:text-brand-700">×</button>
+              </span>
+            ))}
+            <input
+              className="min-w-32 flex-1 border-0 bg-transparent p-1 text-sm outline-none"
+              list="jobtitles" value={roleInput} onChange={(e) => setRoleInput(e.target.value)}
+              onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ',') && roleInput.trim()) { e.preventDefault(); addRole(); } }}
+              onBlur={() => roleInput.trim() && addRole()}
+              placeholder={form.jobRoles.length ? 'Add another…' : 'Type a role and press Enter'}
+            />
+          </div>
         </Field>
         <Field label="Roster names" hint="Names this person appears under on imported duty rosters (e.g. a first name or nickname). Separate several with commas.">
           <input className="input" value={form.rosterAliases} onChange={set('rosterAliases')} placeholder="e.g. Grace, Gracie" />
@@ -245,7 +271,7 @@ export default function StaffList() {
                     </td>
                     <td className="whitespace-nowrap font-mono text-xs">{s.staffId}</td>
                     <td>{s.department || '—'}</td>
-                    <td>{s.jobTitle || '—'}{accessOf(s) !== 'staff' && <span className="ml-1"><Badge color="purple">{ACCESS_LABEL[accessOf(s)]}</Badge></span>}{s.payrollAccess && <span className="ml-1"><Badge color="teal">Payroll</Badge></span>}{s.emrRoles?.length > 0 && <span className="ml-1"><Badge color="blue">EMR</Badge></span>}</td>
+                    <td>{s.jobTitle || '—'}{s.jobRoles?.length > 0 && s.jobRoles.slice(0, 3).map((r) => <span key={r} className="ml-1"><Badge>{r}</Badge></span>)}{s.jobRoles?.length > 3 && <span className="ml-1 text-xs text-slate-400">+{s.jobRoles.length - 3}</span>}{accessOf(s) !== 'staff' && <span className="ml-1"><Badge color="purple">{ACCESS_LABEL[accessOf(s)]}</Badge></span>}{s.payrollAccess && <span className="ml-1"><Badge color="teal">Payroll</Badge></span>}{s.emrRoles?.length > 0 && <span className="ml-1"><Badge color="blue">EMR</Badge></span>}</td>
                     <td>{fmtDate(s.dateJoined)}</td>
                     <td><span className={s.profileCompletion < 60 ? 'text-amber-600' : 'text-slate-600'}>{s.profileCompletion}%</span></td>
                     <td><Badge status={s.status} /></td>

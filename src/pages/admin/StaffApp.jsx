@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Smartphone, UploadCloud, Send, Trash2, Download, CheckCircle2 } from 'lucide-react';
+import { Smartphone, UploadCloud, Send, Trash2, Download, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 import api, { toastError } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
 import { Badge, Button, Card, Empty, Field, PageHeader, Spinner } from '../../components/ui';
@@ -8,6 +8,7 @@ import { useConfirm } from '../../components/Confirm';
 import { fmtDate } from '../../lib/format';
 
 const mb = (b) => (b ? `${(b / 1024 / 1024).toFixed(1)} MB` : '—');
+const ERR_KEY = 'staffApp.lastUploadError'; // persisted so the error is still here if you navigate away
 
 export default function StaffApp() {
   const { data: releases, loading, reload } = useFetch('/app-releases', { initial: [] });
@@ -16,27 +17,46 @@ export default function StaffApp() {
   const [form, setForm] = useState({ name: 'Solucio Check-in', version: '', notes: '' });
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null); // 0–100 while uploading
+  const [uploadError, setUploadError] = useState(null); // { message, at }
   const [publishing, setPublishing] = useState('');
 
+  // Show the last upload error on return, even if the page was left during the upload.
+  useEffect(() => {
+    try { const saved = localStorage.getItem(ERR_KEY); if (saved) setUploadError(JSON.parse(saved)); } catch { /* ignore */ }
+  }, []);
+
+  const clearError = () => { setUploadError(null); try { localStorage.removeItem(ERR_KEY); } catch { /* ignore */ } };
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const upload = async (e) => {
     e.preventDefault();
     if (!file) { toast.error('Choose an .apk file first'); return; }
+    clearError();
     setBusy(true);
+    setProgress(0);
     try {
       const fd = new FormData();
       fd.append('apk', file);
       fd.append('name', form.name);
       fd.append('version', form.version);
       fd.append('notes', form.notes);
-      await api.post('/app-releases', fd);
+      await api.post('/app-releases', fd, {
+        onUploadProgress: (ev) => { if (ev.total) setProgress(Math.round((ev.loaded * 100) / ev.total)); },
+      });
       toast.success('App uploaded. Publish it to notify staff.');
       setForm({ name: 'Solucio Check-in', version: '', notes: '' });
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';
       reload();
-    } catch (err) { toastError(err); } finally { setBusy(false); }
+    } catch (err) {
+      // Keep the error on screen (and in storage) so it survives leaving the page.
+      const message = err?.response?.data?.message || err?.message || 'Upload failed. Please try again.';
+      const rec = { message, at: Date.now() };
+      setUploadError(rec);
+      try { localStorage.setItem(ERR_KEY, JSON.stringify(rec)); } catch { /* ignore */ }
+      toastError(err);
+    } finally { setBusy(false); setProgress(null); }
   };
 
   const publish = async (r) => {
@@ -69,6 +89,18 @@ export default function StaffApp() {
       <PageHeader title={<span className="flex items-center gap-3"><Smartphone className="h-6 w-6 text-brand-700" /> Staff app</span>}
         subtitle="Upload the staff mobile app (.apk), publish it, and every staff member gets a notification with the download link." />
 
+      {uploadError && (
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Last upload failed</p>
+            <p className="mt-0.5 break-words">{uploadError.message}</p>
+            {uploadError.at ? <p className="mt-1 text-xs text-rose-500">{new Date(uploadError.at).toLocaleString()}</p> : null}
+          </div>
+          <button type="button" onClick={clearError} aria-label="Dismiss" className="rounded-full p-1 text-rose-500 hover:bg-rose-100"><X className="h-4 w-4" /></button>
+        </div>
+      )}
+
       <Card title="Upload a new version" className="mb-5">
         <form onSubmit={upload} className="grid gap-4 sm:grid-cols-2">
           <Field label="App name"><input className="input" value={form.name} onChange={set('name')} /></Field>
@@ -78,8 +110,19 @@ export default function StaffApp() {
             <input ref={fileRef} type="file" accept=".apk,application/vnd.android.package-archive" className="input" onChange={(e) => setFile(e.target.files?.[0] || null)} />
             {file ? <p className="mt-1 text-xs text-slate-500">{file.name} · {mb(file.size)}</p> : null}
           </Field>
+          {busy && progress != null ? (
+            <div className="sm:col-span-2">
+              <div className="mb-1 flex justify-between text-xs text-slate-500">
+                <span>{progress < 100 ? 'Uploading… keep this page open' : 'Finishing up…'}</span>
+                <span className="tabular-nums font-medium text-slate-700">{progress}%</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-brand-600 transition-[width] duration-200" style={{ width: `${progress}%` }} />
+              </div>
+            </div>
+          ) : null}
           <div className="sm:col-span-2">
-            <Button loading={busy} disabled={!file}><UploadCloud className="h-4 w-4" /> Upload</Button>
+            <Button loading={busy} disabled={!file}><UploadCloud className="h-4 w-4" /> {busy ? 'Uploading…' : 'Upload'}</Button>
           </div>
         </form>
       </Card>

@@ -9,6 +9,7 @@ import { Button, Spinner } from '../../components/ui';
 import { useMounted } from '../../lib/motion';
 import { fmtDate, fmtTime, titleCase, ymd } from '../../lib/format';
 import { Term } from '../../components/InfoTip';
+import GetTheApp from '../../components/GetTheApp';
 
 const DAY_MS = 86400000;
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -309,6 +310,8 @@ export default function StaffDashboard() {
           <ProgressPill label="Valid certificates" value={`${validCerts}/${certs.length || 0}`} fill={certs.length ? (validCerts / certs.length) * 100 : 0} to="/certificates" />
         </div>
       </div>
+
+      <GetTheApp />
 
       {(certAlerts.length > 0 || openReqs.length > 0) && (
         <div className="mb-6 flex animate-slide-down flex-wrap items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900">

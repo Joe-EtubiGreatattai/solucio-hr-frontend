@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Banknote, Pencil, Plus, Scale, Trash2, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Banknote, Pencil, Plus, Scale, Trash2, TrendingUp, UploadCloud, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { toastError } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
@@ -112,12 +112,97 @@ function CompensationEditor({ userId, onClose, onSaved }) {
   );
 }
 
+// Import pay packages from a payroll schedule (.xlsx): preview who matches, then apply.
+function PayrollImport({ onClose, onApplied }) {
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const run = async (selected, apply) => {
+    const fd = new FormData();
+    fd.append('file', selected);
+    const { data } = await api.post(`/payroll/import-compensation?apply=${apply ? 1 : 0}`, fd);
+    return data;
+  };
+
+  const choose = async (f) => {
+    setError(''); setPreview(null); setFile(f);
+    if (!f) return;
+    setBusy(true);
+    try { setPreview(await run(f, false)); }
+    catch (e) { setError(e?.response?.data?.message || e?.message || 'Could not read that file'); }
+    finally { setBusy(false); }
+  };
+
+  const apply = async () => {
+    if (!file) return;
+    setBusy(true); setError('');
+    try {
+      const data = await run(file, true);
+      toast.success(`Pay updated for ${data.applied} staff`);
+      onApplied();
+    } catch (e) { setError(e?.response?.data?.message || e?.message || 'Import failed'); }
+    finally { setBusy(false); }
+  };
+
+  const sum = (a) => (a || []).reduce((t, x) => t + (x.amount || 0), 0);
+
+  return (
+    <Modal open onClose={onClose} title="Import pay from a schedule" size="xl"
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button loading={busy} disabled={!preview || !preview.matched} onClick={apply}>Apply to {preview?.matched || 0} staff</Button></>}>
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600">Upload the payroll schedule (.xlsx). Each row updates that staff member's basic salary, allowances (Transport / Responsibility / Administrative), any loan deduction, and their account number. PAYE is worked out by the system, so it's ignored here.</p>
+        <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 hover:border-brand-500 hover:bg-brand-50/40">
+          <FileSpreadsheet className="h-6 w-6 text-brand-700" />
+          <span className="text-sm font-medium">{file ? file.name : 'Choose the payroll schedule (.xlsx)'}</span>
+          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={(e) => choose(e.target.files?.[0] || null)} />
+        </label>
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        {busy && !preview && <Spinner />}
+        {preview && (
+          <>
+            <div className="flex flex-wrap gap-2 text-sm">
+              <Badge color="green">{preview.matched} matched</Badge>
+              {preview.unmatched > 0 && <Badge color="amber">{preview.unmatched} unmatched</Badge>}
+              <span className="text-slate-500">of {preview.total} rows</span>
+            </div>
+            {preview.unmatched > 0 && <p className="text-xs text-slate-500">Unmatched rows are skipped. Match by making the spreadsheet email match the staff member's email, then re-upload.</p>}
+            <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
+              <table className="table text-sm">
+                <thead><tr><th>Row</th><th>Staff</th><th>Basic</th><th>Allowances</th><th>Loan</th><th>Account</th></tr></thead>
+                <tbody>
+                  {preview.results.map((r) => (
+                    <tr key={r.rowNo} className={r.matched ? '' : 'bg-amber-50/60'}>
+                      <td>{r.name}{r.email ? <span className="block text-xs text-slate-400">{r.email}</span> : null}</td>
+                      <td>{r.matched ? r.matched.name : <Badge color="amber">Unmatched</Badge>}</td>
+                      <td>{fmtMoney(r.basic)}</td>
+                      <td>{fmtMoney(sum(r.allowances))}</td>
+                      <td>{r.loan ? fmtMoney(r.loan) : '—'}</td>
+                      <td className="font-mono text-xs">{r.account || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 function Compensation() {
   const { data: rows, loading, reload } = useFetch('/payroll/compensation', { initial: [] });
   const [editing, setEditing] = useState(null);
+  const [importing, setImporting] = useState(false);
   const missing = rows.filter((r) => !r.compensation).length;
   return (
     <>
+      <div className="mb-4 flex justify-end">
+        <Button variant="secondary" onClick={() => setImporting(true)}><UploadCloud className="h-4 w-4" /> Import from Excel</Button>
+      </div>
       {missing > 0 && <p className="mb-4 flex items-center gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900"><AlertTriangle className="h-4 w-4" />{missing} staff have no pay set up and won't be paid until you add it.</p>}
       <Card bodyClass="p-0">{loading ? <Spinner /> : (
         <div className="overflow-x-auto"><table className="table">
@@ -134,6 +219,7 @@ function Compensation() {
           ))}</tbody>
         </table></div>
       )}</Card>
+      {importing && <PayrollImport onClose={() => setImporting(false)} onApplied={() => { setImporting(false); reload(); }} />}
       {editing && <CompensationEditor userId={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </>
   );

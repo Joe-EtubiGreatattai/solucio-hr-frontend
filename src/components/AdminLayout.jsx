@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import useFetch from '../lib/useFetch';
 import { Avatar } from './ui';
 import NotificationBell from './NotificationBell';
+import GroupApprovals from './GroupApprovals';
 import Logo from './Logo';
 import { useExit } from '../lib/motion';
 
@@ -200,6 +201,7 @@ export default function AdminLayout() {
           </main>
         </div>
       </div>
+      <GroupApprovals />
     </div>
   );
 }

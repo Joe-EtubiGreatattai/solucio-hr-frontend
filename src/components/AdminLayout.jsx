@@ -7,6 +7,8 @@ import useFetch from '../lib/useFetch';
 import { Avatar } from './ui';
 import NotificationBell from './NotificationBell';
 import GroupApprovals from './GroupApprovals';
+import WhatsNew from './WhatsNew';
+import { searchFeatures } from '../lib/features';
 import Logo from './Logo';
 import { useExit } from '../lib/motion';
 
@@ -96,8 +98,10 @@ function Sidebar({ badges, onLogout }) {
   );
 }
 
-// Search box with a ⌘K / Ctrl+K shortcut that jumps to a staff member's report.
+// Search box with a ⌘K / Ctrl+K shortcut that jumps to any feature or a staff member's report.
 function StaffSearch() {
+  const { can } = useAuth();
+  const location = useLocation();
   const { data: staff, loading } = useFetch('/users/directory', { initial: [] });
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -114,20 +118,27 @@ function StaffSearch() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const results = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (!term) return [];
-    return staff.filter((s) => `${s.firstName} ${s.lastName} ${s.staffId} ${s.department} ${s.jobTitle}`.toLowerCase().includes(term)).slice(0, 6);
-  }, [q, staff]);
+  // "Search for any feature" links land here with ?search=1.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('search') === '1') { input.current?.focus(); setOpen(true); }
+  }, [location.search]);
 
-  const go = (s) => { setQ(''); setOpen(false); input.current?.blur(); navigate(`/admin/staff/${s._id}`); };
+  const term = q.trim().toLowerCase();
+  const features = term ? searchFeatures(term, can) : [];
+  const people = useMemo(() => (term
+    ? staff.filter((s) => `${s.firstName} ${s.lastName} ${s.staffId} ${s.department} ${s.jobTitle}`.toLowerCase().includes(term)).slice(0, 6)
+    : []), [term, staff]);
+  // One list so the arrow keys run across features and people.
+  const results = [...features.map((f) => ({ ...f, key: `f${f.to}` })), ...people.map((s) => ({ person: s, key: `s${s._id}`, to: `/admin/staff/${s._id}` }))];
+
+  const go = (r) => { setQ(''); setOpen(false); input.current?.blur(); navigate(r.to); };
 
   return (
     <div className="relative w-full max-w-sm">
       <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-      <input ref={input} value={q} placeholder="Search staff" aria-label="Search staff" role="combobox" aria-autocomplete="list"
-        aria-expanded={open && Boolean(q.trim())} aria-controls={open && results.length ? 'staff-search-results' : undefined}
-        aria-activedescendant={open && results[active] ? `staff-result-${results[active]._id}` : undefined}
+      <input ref={input} value={q} placeholder="Search features or staff" aria-label="Search features or staff" role="combobox" aria-autocomplete="list"
+        aria-expanded={open && Boolean(term)} aria-controls={open && results.length ? 'admin-search-results' : undefined}
+        aria-activedescendant={open && results[active] ? `search-result-${active}` : undefined}
         className="w-full rounded-full border border-slate-200 bg-white py-2.5 pl-11 pr-16 text-base outline-none desk:text-sm transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
         onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }}
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -137,24 +148,28 @@ function StaffSearch() {
           if (e.key === 'Enter' && results[active]) go(results[active]);
           if (e.key === 'Escape') { setQ(''); setOpen(false); input.current.blur(); }
         }} />
-      <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">{isMac ? '⌘' : 'Ctrl'} K</kbd>
-      {open && q.trim() && results.length > 0 && (
-        <ul id="staff-search-results" role="listbox" aria-label="Staff search results" className="card absolute left-0 right-0 z-40 mt-2 origin-top animate-scale-in overflow-hidden py-1 shadow-xl">
-          {results.map((s, i) => (
-            <li key={s._id} id={`staff-result-${s._id}`} role="option" aria-selected={i === active}>
-              <button type="button" onMouseDown={() => go(s)} onMouseEnter={() => setActive(i)}
-                className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${i === active ? 'bg-brand-50' : ''}`}>
-                <Avatar user={s} size="sm" />
-                <span className="min-w-0"><span className="block truncate text-sm font-medium">{s.firstName} {s.lastName}</span>
-                  <span className="block truncate text-xs text-slate-500">{s.jobTitle || '—'} · {s.department || '—'}</span></span>
+      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600 sm:block">{isMac ? '⌘' : 'Ctrl'} K</kbd>
+      {open && term && results.length > 0 && (
+        <ul id="admin-search-results" role="listbox" aria-label="Search results" className="card absolute left-0 z-40 mt-2 max-h-[70vh] w-[min(24rem,85vw)] origin-top animate-scale-in space-y-1 overflow-y-auto p-2 shadow-xl">
+          {results.map((r, i) => (
+            <li key={r.key} id={`search-result-${i}`} role="option" aria-selected={i === active}>
+              <button type="button" onMouseDown={(e) => { e.preventDefault(); go(r); }} onMouseEnter={() => setActive(i)}
+                className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${i === active ? 'border-brand-300 bg-brand-50' : 'border-slate-200'}`}>
+                {r.person ? <Avatar user={r.person} size="sm" /> : (
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">{r.icon ? <r.icon className="h-4 w-4" /> : <Search className="h-4 w-4" />}</span>
+                )}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{r.person ? `${r.person.firstName} ${r.person.lastName}` : r.title}</span>
+                  <span className="block truncate text-xs text-slate-500">{r.person ? `${r.person.jobTitle || '—'} · ${r.person.department || '—'}` : r.group}</span>
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
-      {open && q.trim() && results.length === 0 && (
+      {open && term && results.length === 0 && (
         <div role="status" className="card absolute left-0 right-0 z-40 mt-2 px-4 py-3 text-sm text-slate-600 shadow-xl">
-          {loading ? 'Loading staff…' : `No staff found for “${q.trim()}”. Try a name, staff ID, job title or department.`}
+          {loading ? 'Searching…' : `Nothing found for “${q.trim()}”. Try a feature, a name or a staff ID.`}
         </div>
       )}
     </div>
@@ -168,6 +183,7 @@ export default function AdminLayout() {
   const [drawer, setDrawer] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const [newsOpen, setNewsOpen] = useState(true);
   useEffect(() => setDrawer(false), [location.pathname]);
   const drawerAnim = useExit(drawer, 200);
   const signOut = () => { logout(); navigate('/login'); };
@@ -201,7 +217,8 @@ export default function AdminLayout() {
           </main>
         </div>
       </div>
-      <GroupApprovals />
+      <WhatsNew onOpenChange={setNewsOpen} />
+      {!newsOpen && <GroupApprovals />}
     </div>
   );
 }

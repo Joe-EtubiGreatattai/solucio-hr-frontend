@@ -34,14 +34,14 @@ export function CertRequestModal({ open, onClose, users: fixedUsers, onSaved, in
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Request a certificate" size={fixedUsers ? 'md' : 'lg'}
+    <Modal open={open} onClose={onClose} title="Request a document" size={fixedUsers ? 'md' : 'lg'}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button form="certreq-form" loading={busy}>Send request</Button></>}>
       <form id="certreq-form" onSubmit={submit} className="space-y-4">
-        <Field label="Certificate required"><input className="input" required placeholder="e.g. Basic Life Support (BLS)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+        <Field label="Document required"><input className="input" required placeholder="e.g. Guarantor form, passport, BLS certificate" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
         <Field label="Due date (optional)"><input type="date" className="input" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></Field>
         <Field label="Message (optional)"><textarea rows={3} className="input" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} /></Field>
         {!fixedUsers && <div><span className="label">Staff</span><StaffPicker value={users} onChange={setUsers} /></div>}
-        {fixedUsers?.length > 1 && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Sending to <b>{fixedUsers.length}</b> staff members. Each gets a notification and the request appears on their Certificates page.</p>}
+        {fixedUsers?.length > 1 && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Sending to <b>{fixedUsers.length}</b> staff members. Each gets a notification and the request appears on their Documents page.</p>}
       </form>
     </Modal>
   );

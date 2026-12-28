@@ -7,7 +7,7 @@ import useFetch from '../../lib/useFetch';
 import { Avatar, Badge, Button, Card, Empty, IconButton, PageHeader, Spinner, StatCard, Tabs } from '../../components/ui';
 import { CertRequestModal } from '../../components/AdminModals';
 import { useConfirm } from '../../components/Confirm';
-import { CertStatus, CertThumb, ExpiryCell, KIND_LABEL } from '../../components/CertificateFile';
+import { CertStatus, CertThumb, DOC_KINDS, ExpiryCell, KIND_LABEL } from '../../components/CertificateFile';
 import { fmtDate, fullName } from '../../lib/format';
 import useDebounced from '../../lib/useDebounced';
 import { AlertTriangle, Clock, FileClock, FileQuestion } from 'lucide-react';
@@ -46,7 +46,7 @@ export default function AdminCertificates() {
   const verify = async (c, verification) => {
     let verificationNote = '';
     if (verification === 'rejected') {
-      // Cancelling here must leave the certificate untouched.
+      // Cancelling here must leave the document untouched.
       const reason = await ask({
         title: `Don't approve "${c.title}"?`,
         message: `It won't count on ${c.user.firstName}'s record. They'll be told why and asked to upload it again.`,
@@ -72,33 +72,33 @@ export default function AdminCertificates() {
 
   return (
     <div>
-      <PageHeader title="Certificates & licences" subtitle="Approve uploads before they count, chase licence renewals, and request new ones."
+      <PageHeader title="Documents" subtitle="Approve uploads before they count, chase license renewals, and request new ones."
         actions={<>
-          <Button variant="secondary" loading={running} onClick={runAll}><BellRing className="h-4 w-4" /> Remind expiring licences</Button>
-          <Button onClick={() => setRequestOpen(true)}><Plus className="h-4 w-4" /> Request certificate</Button>
+          <Button variant="secondary" loading={running} onClick={runAll}><BellRing className="h-4 w-4" /> Remind expiring licenses</Button>
+          <Button onClick={() => setRequestOpen(true)}><Plus className="h-4 w-4" /> Request document</Button>
         </>} />
 
       {summary && (
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Awaiting approval" value={summary.pending} icon={FileClock} tone="blue" onClick={() => setParams({ verification: 'pending' })} />
-          <StatCard label="Expired licences" value={summary.expired} icon={AlertTriangle} tone="red" onClick={() => setParams({ status: 'expired' })} />
-          <StatCard label="Licences expiring soon" value={summary.expiringSoon} icon={Clock} tone="amber" onClick={() => setParams({ status: 'expiring_soon' })} />
+          <StatCard label="Expired licenses" value={summary.expired} icon={AlertTriangle} tone="red" onClick={() => setParams({ status: 'expired' })} />
+          <StatCard label="Licenses expiring soon" value={summary.expiringSoon} icon={Clock} tone="amber" onClick={() => setParams({ status: 'expiring_soon' })} />
           <StatCard label="Open requests" value={summary.openRequests} icon={FileQuestion} tone="purple" onClick={() => setParams({ view: 'requests' })} />
         </div>
       )}
 
       <Tabs value={view} onChange={(v) => setParams({ view: v })} tabs={[
         { value: 'certificates', label: 'Uploads', count: summary?.pending || undefined },
-        { value: 'requests', label: 'Certificate requests', count: requests.filter((r) => r.status === 'open').length },
+        { value: 'requests', label: 'Document requests', count: requests.filter((r) => r.status === 'open').length },
       ]} />
 
       {view === 'certificates' ? (
         <Card bodyClass="p-0">
           <div className="space-y-3 border-b border-slate-100 p-3">
             <div className="flex flex-wrap gap-2">
-              <select className="input w-full sm:w-72" aria-label="Certificate" value={title}
+              <select className="input w-full sm:w-72" aria-label="Document" value={title}
                 onChange={(e) => { const p = new URLSearchParams(params); if (e.target.value) p.set('title', e.target.value); else { p.delete('title'); p.delete('holders'); } setParams(p); }}>
-                <option value="">All certificates & licences</option>
+                <option value="">All documents</option>
                 {titles.map((t) => <option key={t.title} value={t.title}>{t.title} ({t.holders} staff)</option>)}
               </select>
               <div className="relative w-full flex-1 sm:w-auto sm:min-w-48">
@@ -111,13 +111,13 @@ export default function AdminCertificates() {
               </select>
               {!missingMode && <>
                 <select className="input w-full sm:w-40" aria-label="Type" value={filters.kind} onChange={(e) => setFilter('kind', e.target.value)}>
-                  <option value="">Certificates & licences</option><option value="certificate">Certificates</option><option value="licence">Licences</option>
+                  <option value="">All types</option>{DOC_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
                 </select>
                 <select className="input w-full sm:w-44" aria-label="Approval" value={filters.verification} onChange={(e) => setFilter('verification', e.target.value)}>
                   <option value="">Any approval</option><option value="pending">Awaiting approval</option><option value="verified">Approved</option><option value="rejected">Not approved</option>
                 </select>
-                <select className="input w-full sm:w-44" aria-label="Licence expiry" value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
-                  <option value="">Any expiry</option><option value="expired">Expired licences</option><option value="expiring_soon">Licences expiring soon</option><option value="valid">Approved and in date</option>
+                <select className="input w-full sm:w-44" aria-label="License expiry" value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
+                  <option value="">Any expiry</option><option value="expired">Expired licenses</option><option value="expiring_soon">Licenses expiring soon</option><option value="valid">Approved and in date</option>
                 </select>
               </>}
             </div>
@@ -153,14 +153,14 @@ export default function AdminCertificates() {
                 ))}</tbody>
               </table></div>
             )
-          ) : loading ? <Spinner /> : certs.length === 0 ? <Empty title="No certificates match" /> : (
+          ) : loading ? <Spinner /> : certs.length === 0 ? <Empty title="No documents match" /> : (
             <div className={`overflow-x-auto transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}><table className="table">
               <thead><tr><th><Term>Staff</Term></th><th>Name</th><th><Term>Type</Term></th><th><Term>Expires</Term></th><th><Term>Status</Term></th><th /></tr></thead>
               <tbody>{certs.map((c) => (
                 <tr key={c._id}>
                   <td><Link to={`/admin/staff/${c.user?._id}`} className="flex items-center gap-2 hover:text-brand-700"><Avatar user={c.user} size="sm" /><span><span className="block font-medium">{fullName(c.user)}</span><span className="text-xs text-slate-500">{c.user?.department}</span></span></Link></td>
                   <td><div className="flex items-center gap-3"><CertThumb cert={c} /><div><p className="font-medium">{c.title}</p><p className="text-xs text-slate-500">{[c.issuer, c.certificateNumber].filter(Boolean).join(' · ')}</p></div></div></td>
-                  <td><Badge color={c.kind === 'licence' ? 'blue' : 'slate'}>{KIND_LABEL[c.kind] || 'Certificate'}</Badge></td>
+                  <td><Badge color={c.kind === 'licence' ? 'blue' : 'slate'}>{KIND_LABEL[c.kind] || 'Document'}</Badge></td>
                   <td><ExpiryCell cert={c} /></td>
                   <td><CertStatus cert={c} />{c.lastReminderAt && c.kind === 'licence' && <p className="mt-1 text-xs text-slate-500">Reminded {fmtDate(c.lastReminderAt)}</p>}</td>
                   <td className="whitespace-nowrap text-right">
@@ -180,9 +180,9 @@ export default function AdminCertificates() {
         </Card>
       ) : (
         <Card bodyClass="p-0">
-          {requests.length === 0 ? <Empty title="No certificate requests" /> : (
+          {requests.length === 0 ? <Empty title="No document requests" /> : (
             <div className="overflow-x-auto"><table className="table">
-              <thead><tr><th><Term>Staff</Term></th><th><Term>Certificate</Term></th><th><Term>Due</Term></th><th><Term>Requested</Term></th><th><Term>Status</Term></th><th /></tr></thead>
+              <thead><tr><th><Term>Staff</Term></th><th>Document</th><th><Term>Due</Term></th><th><Term>Requested</Term></th><th><Term>Status</Term></th><th /></tr></thead>
               <tbody>{requests.map((r) => (
                 <tr key={r._id}>
                   <td className="font-medium">{fullName(r.user)}<p className="text-xs font-normal text-slate-500">{r.user?.department}</p></td>

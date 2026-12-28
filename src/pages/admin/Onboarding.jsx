@@ -9,7 +9,7 @@ import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Modal, PageHeade
 import { fmtDate, fullName, titleCase, ymd } from '../../lib/format';
 
 const OWNER = { employee: ['New starter', 'blue'], hr: ['HR', 'purple'], manager: ['Manager', 'teal'] };
-const AUTO = { avatar: 'Profile photo added', emergency_contact: 'Emergency contact added', bank_details: 'Bank details added', policies: 'All policies acknowledged', certificate: 'A certificate uploaded', skills: 'Skills added' };
+const AUTO = { avatar: 'Profile photo added', emergency_contact: 'Emergency contact added', bank_details: 'Bank details added', policies: 'All policies acknowledged', certificate: 'A certificate or license uploaded', skills: 'Skills added' };
 const CATEGORIES = ['documents', 'policies', 'training', 'equipment', 'introductions', 'systems', 'other'];
 const idOf = (v) => (v && typeof v === 'object' ? v._id : v || '');
 

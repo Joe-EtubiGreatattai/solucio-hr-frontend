@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Megaphone, Send, Trash2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Megaphone, MessageSquare, Send, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { toastError } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
-import { Badge, Button, Card, Empty, Field, IconButton, PageHeader, ProgressBar, Spinner } from '../../components/ui';
+import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Modal, PageHeader, ProgressBar, Spinner } from '../../components/ui';
 import { useConfirm } from '../../components/Confirm';
 import { useUndoDelete } from '../../lib/undo';
 import StaffPicker from '../../components/StaffPicker';
+import Thread from '../../components/Thread';
+import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, fullName } from '../../lib/format';
 import { Term } from '../../components/InfoTip';
 
@@ -27,6 +30,18 @@ function Chips({ options, value, onChange }) {
 
 const blank = { title: '', body: '', priority: 'normal', audience: { scope: 'all', users: [], departments: [], jobTitles: [], roles: [] } };
 
+// One thread per person who has replied.
+function threadsOf(message) {
+  const threads = new Map();
+  for (const r of message.replies || []) {
+    const id = r.staff?._id;
+    if (!id) continue;
+    if (!threads.has(id)) threads.set(id, { staff: r.staff, replies: [] });
+    threads.get(id).replies.push(r);
+  }
+  return [...threads.values()];
+}
+
 function audienceText(a) {
   if (a.scope === 'all') return 'All staff';
   if (a.scope === 'individuals') return a.users?.map(fullName).join(', ') || 'Individuals';
@@ -43,6 +58,13 @@ export default function Announcements() {
   const [count, setCount] = useState(null);
   const [busy, setBusy] = useState(false);
   const aud = form.audience;
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const openMessage = allSent.find((a) => a._id === params.get('message'));
+  const openThreads = openMessage ? threadsOf(openMessage).filter((t) => !params.get('staff') || t.staff._id === params.get('staff')) : [];
+  useEffect(() => {
+    if (params.get('compose') === 'individuals') setForm((f) => ({ ...f, audience: { ...f.audience, scope: 'individuals' } }));
+  }, [params]);
   const setAud = (patch) => setForm({ ...form, audience: { ...aud, ...patch } });
 
   useEffect(() => {
@@ -126,6 +148,11 @@ export default function Announcements() {
                     <IconButton icon={Trash2} label={`Delete ${a.title}`} onClick={() => remove(a)} />
                   </div>
                   <p className="mt-1 line-clamp-2 text-sm text-slate-600">{a.body}</p>
+                  {a.replies?.length > 0 && (
+                    <button type="button" onClick={() => setParams({ message: a._id })} className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
+                      <MessageSquare className="h-4 w-4" /> {a.replies.length} repl{a.replies.length === 1 ? 'y' : 'ies'}
+                    </button>
+                  )}
                   <div className="mt-2 flex items-center gap-2">
                     <ProgressBar value={(a.readCount / a.recipientCount) * 100} tone="bg-brand-500" />
                     <span className="whitespace-nowrap text-xs text-slate-500">{a.readCount}/{a.recipientCount} read</span>
@@ -137,6 +164,19 @@ export default function Announcements() {
           )}
         </Card>
       </div>
+      <Modal open={!!openMessage} onClose={() => setParams({})} guardChanges={false} title={openMessage ? `Replies · ${openMessage.title}` : 'Replies'}>
+        {openMessage && (
+          <div className="space-y-6">
+            <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{openMessage.body}</p>
+            {openThreads.map((t) => (
+              <section key={t.staff._id}>
+                <div className="mb-2 flex items-center gap-2"><Avatar user={t.staff} size="sm" /><h3 className="font-semibold">{fullName(t.staff)}</h3></div>
+                <Thread replies={t.replies} meId={user._id} url={`/announcements/${openMessage._id}/replies/${t.staff._id}`} onSent={reload} placeholder={`Reply to ${t.staff.firstName}`} />
+              </section>
+            ))}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

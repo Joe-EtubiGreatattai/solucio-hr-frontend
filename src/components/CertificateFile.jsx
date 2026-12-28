@@ -75,7 +75,7 @@ export function CertFilesInput({ value, onChange, certId }) {
     if (!picked.length) return;
     const tooBig = picked.filter((f) => f.size > MAX_MB * 1024 * 1024);
     const ok = picked.filter((f) => f.size <= MAX_MB * 1024 * 1024).slice(0, MAX_FILES - value.length);
-    setError(tooBig.length ? `${tooBig.length} file(s) over ${MAX_MB} MB were skipped` : picked.length > ok.length ? `Only ${MAX_FILES} files allowed per certificate` : '');
+    setError(tooBig.length ? `${tooBig.length} file(s) over ${MAX_MB} MB were skipped` : picked.length > ok.length ? `Only ${MAX_FILES} files allowed per document` : '');
     onChange([...value, ...ok.map((file, i) => ({ key: `${Date.now()}-${i}-${file.name}`, file, label: defaultLabel(value.length + i) }))]);
   };
 
@@ -169,7 +169,7 @@ export function CertThumb({ cert }) {
   if (!first) return <div className="h-12 w-12 shrink-0 rounded-md bg-slate-100" />;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} title="View certificate" aria-label={`View ${cert.title} (${files.length} page${files.length === 1 ? '' : 's'})`}
+      <button type="button" onClick={() => setOpen(true)} title="View document" aria-label={`View ${cert.title} (${files.length} page${files.length === 1 ? '' : 's'})`}
         className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 hover:ring-2 hover:ring-brand-300">
         {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <FileText className="h-5 w-5 text-slate-400" />}
         {files.length > 1 && <span className="absolute bottom-0 right-0 rounded-tl bg-slate-900/75 px-1 text-xs font-bold text-white">{files.length}</span>}
@@ -180,7 +180,9 @@ export function CertThumb({ cert }) {
 }
 
 // Licences expire and must be renewed; certificates are permanent.
-export const KIND_LABEL = { certificate: 'Certificate', licence: 'Licence' };
+// The stored value stays `licence` so older records and app versions keep working.
+export const KIND_LABEL = { passport: 'Passport', guarantor: 'Guarantor', certificate: 'Certificate', licence: 'License' };
+export const DOC_KINDS = Object.keys(KIND_LABEL);
 
 // One status for a certificate or licence: HR approval comes first, then (for licences) whether it is in date.
 export function CertStatus({ cert, showNote = true }) {

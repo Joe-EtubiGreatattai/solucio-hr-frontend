@@ -6,14 +6,16 @@ import useFetch from '../../lib/useFetch';
 import { Badge, Button, Card, Empty, Field, IconButton, Modal, PageHeader, Spinner } from '../../components/ui';
 import { useUndoDelete } from '../../lib/undo';
 import { fmtDate, ymd } from '../../lib/format';
-import { CertFilesInput, CertStatus, CertThumb, ExpiryCell, KIND_LABEL, appendFiles, itemsFromCert } from '../../components/CertificateFile';
+import { CertFilesInput, CertStatus, CertThumb, DOC_KINDS, ExpiryCell, KIND_LABEL, appendFiles, itemsFromCert } from '../../components/CertificateFile';
 import { Term } from '../../components/InfoTip';
 
 const blank = { kind: 'certificate', title: '', issuer: '', certificateNumber: '', issueDate: '', expiryDate: '', request: '' };
 
-const KIND_HINT = {
-  certificate: 'Qualifications and training, e.g. a degree or BLS course. Certificates don’t expire.',
-  licence: 'Permission to practise, e.g. your nursing or pharmacy licence. Licences expire and HR will remind you to renew.',
+const KINDS = {
+  passport: { card: 'Passport photo or page', hint: 'Your passport photograph or passport data page.', name: 'Passport name', placeholder: 'e.g. International passport', number: 'Passport number' },
+  guarantor: { card: 'Signed guarantor form', hint: 'The completed and signed form from your guarantor.', name: 'Guarantor’s name', placeholder: 'e.g. Guarantor form – Mr A. Bello', number: 'Reference number' },
+  certificate: { card: 'Never expires', hint: 'Qualifications and training, e.g. a degree or BLS course.', name: 'Certificate name', placeholder: 'e.g. Basic Life Support (BLS)', number: 'Certificate number' },
+  licence: { card: 'Expires; needs renewing', hint: 'Permission to practise, e.g. your nursing or pharmacy license. HR will remind you to renew.', name: 'License name', placeholder: 'e.g. NMCN Practising License', number: 'License number' },
 };
 
 export default function Certificates() {
@@ -38,7 +40,8 @@ export default function Certificates() {
   };
 
   const isLicence = form.kind === 'licence';
-  const noun = isLicence ? 'licence' : 'certificate';
+  const noun = (KIND_LABEL[form.kind] || 'Document').toLowerCase();
+  const info = KINDS[form.kind] || KINDS.certificate;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -68,8 +71,8 @@ export default function Certificates() {
 
   return (
     <div>
-      <PageHeader title="My certificates & licences" subtitle="Upload your licences and certificates. HR checks each one before it counts on your record."
-        actions={<Button onClick={() => openNew()}><Plus className="h-4 w-4" /> Add certificate or licence</Button>} />
+      <PageHeader title="My documents" subtitle="Upload your passport, guarantor form, certificates and licenses. HR checks each one before it counts on your record."
+        actions={<Button onClick={() => openNew()}><Plus className="h-4 w-4" /> Add document</Button>} />
 
       {openRequests.length > 0 && (
         <Card title="Requested by HR" className="mb-6 border-amber-200" bodyClass="divide-y divide-slate-100">
@@ -92,7 +95,7 @@ export default function Certificates() {
       )}
 
       <Card bodyClass="p-0">
-        {loading ? <Spinner /> : certs.length === 0 ? <Empty icon={Award} title="Nothing uploaded yet">Add your practising licence, BLS and other certificates.</Empty> : (
+        {loading ? <Spinner /> : certs.length === 0 ? <Empty icon={Award} title="Nothing uploaded yet">Add your passport, guarantor form, certificates and licenses.</Empty> : (
           <div className="overflow-x-auto">
             <table className="table">
               <thead><tr><th>Name</th><th><Term>Type</Term></th><th><Term>Issued</Term></th><th><Term>Expires</Term></th><th><Term>Status</Term></th><th /></tr></thead>
@@ -108,7 +111,7 @@ export default function Certificates() {
                         </div>
                       </div>
                     </td>
-                    <td><Badge color={c.kind === 'licence' ? 'blue' : 'slate'}>{KIND_LABEL[c.kind] || 'Certificate'}</Badge></td>
+                    <td><Badge color={c.kind === 'licence' ? 'blue' : 'slate'}>{KIND_LABEL[c.kind] || 'Document'}</Badge></td>
                     <td>{fmtDate(c.issueDate)}</td>
                     <td><ExpiryCell cert={c} /></td>
                     <td><CertStatus cert={c} /></td>
@@ -124,25 +127,25 @@ export default function Certificates() {
         )}
       </Card>
 
-      <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.mode === 'edit' ? `Update ${noun}` : 'Add a certificate or licence'}
+      <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.mode === 'edit' ? `Update ${noun}` : 'Add a document'}
         footer={<><Button variant="secondary" onClick={() => setModal(null)}>Cancel</Button><Button form="cert-form" loading={busy}>Send to HR</Button></>}>
         <form id="cert-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <span className="label">What are you adding?</span>
             <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2">
-              {['certificate', 'licence'].map((k) => (
+              {DOC_KINDS.map((k) => (
                 <button key={k} type="button" role="radio" aria-checked={form.kind === k} onClick={() => setForm({ ...form, kind: k })}
                   className={`rounded-xl border p-3 text-left transition ${form.kind === k ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-slate-300 hover:bg-slate-50'}`}>
                   <span className="block font-semibold text-slate-900">{KIND_LABEL[k]}</span>
-                  <span className="block text-xs text-slate-500">{k === 'licence' ? 'Expires; needs renewing' : 'Never expires'}</span>
+                  <span className="block text-xs text-slate-500">{KINDS[k].card}</span>
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-xs text-slate-500">{KIND_HINT[form.kind]}</p>
+            <p className="mt-2 text-xs text-slate-500">{info.hint}</p>
           </div>
-          <Field label={isLicence ? 'Licence name' : 'Certificate name'} className="sm:col-span-2"><input className="input" required value={form.title} placeholder={isLicence ? 'e.g. NMCN Practising Licence' : 'e.g. Basic Life Support (BLS)'} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+          <Field label={info.name} className="sm:col-span-2"><input className="input" required value={form.title} placeholder={info.placeholder} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
           <Field label="Issuing body"><input className="input" value={form.issuer} onChange={(e) => setForm({ ...form, issuer: e.target.value })} /></Field>
-          <Field label={isLicence ? 'Licence number' : 'Certificate number'}><input className="input" value={form.certificateNumber} onChange={(e) => setForm({ ...form, certificateNumber: e.target.value })} /></Field>
+          <Field label={info.number}><input className="input" value={form.certificateNumber} onChange={(e) => setForm({ ...form, certificateNumber: e.target.value })} /></Field>
           <Field label="Issue date"><input type="date" className="input" value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} /></Field>
           {isLicence && <Field label="Expiry date"><input type="date" className="input" required value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} /></Field>}
           <div className="sm:col-span-2">

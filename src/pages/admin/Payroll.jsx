@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Banknote, Pencil, Plus, Scale, Trash2, TrendingUp, UploadCloud, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -197,6 +197,10 @@ function Compensation() {
   const { data: rows, loading, reload } = useFetch('/payroll/compensation', { initial: [] });
   const [editing, setEditing] = useState(null);
   const [importing, setImporting] = useState(false);
+  const [query, setQuery] = useSearchParams();
+  useEffect(() => {
+    if (query.get('import') === '1') { setImporting(true); setQuery({ tab: 'compensation' }, { replace: true }); }
+  }, [query, setQuery]);
   const missing = rows.filter((r) => !r.compensation).length;
   return (
     <>

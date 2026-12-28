@@ -1,3 +1,4 @@
+import JobRolesModal from '../../components/JobRolesModal';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { KeyRound, LogIn, Pencil, Plus, Search } from 'lucide-react';
@@ -223,7 +224,9 @@ export default function StaffList() {
   const [codeFor, setCodeFor] = useState(null);
   // "Add staff" on the dashboard links here with ?new=1 to open the form straight away.
   const [params, setParams] = useSearchParams();
+  const [rolesOpen, setRolesOpen] = useState(false);
   useEffect(() => {
+    if (params.get('roles') === '1') { setRolesOpen(true); setParams({}, { replace: true }); }
     if (params.get('new') === '1') { setEditing({}); setParams({}, { replace: true }); }
   }, [params, setParams]);
 
@@ -240,7 +243,11 @@ export default function StaffList() {
 
   return (
     <div>
-      <PageHeader title="Staff" subtitle={`${staff.length} staff member(s)`} actions={<Button onClick={() => setEditing({})}><Plus className="h-4 w-4" /> Add staff</Button>} />
+      <PageHeader title="Staff" subtitle={`${staff.length} staff member(s)`} actions={<>
+        <Button variant="secondary" onClick={() => setRolesOpen(true)}>Job roles</Button>
+        <Button onClick={() => setEditing({})}><Plus className="h-4 w-4" /> Add staff</Button>
+      </>} />
+      <JobRolesModal open={rolesOpen} onClose={() => setRolesOpen(false)} onSaved={reload} />
       <Card bodyClass="p-0">
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
           <div className="relative w-full flex-1 sm:w-auto sm:min-w-56">

@@ -286,8 +286,8 @@ export default function StaffDashboard() {
     { label: 'Add a profile photo', hint: 'Your check-in selfie is matched against it', done: !!user.avatar, to: '/profile' },
     { label: 'Emergency contact', hint: 'Who to call if something happens', done: !!(user.emergencyContact?.name && user.emergencyContact?.phone), to: '/profile' },
     { label: 'Bank details', hint: 'For salary and approved loans', done: !!user.bankDetails?.accountNumber, to: '/profile' },
-    { label: 'Upload a certificate', hint: 'Licence, BLS and training', done: certs.length > 0, to: '/certificates' },
-    { label: 'HR certificate requests', hint: openReqs.length ? `${openReqs.length} waiting for you` : 'Nothing outstanding', done: openReqs.length === 0, to: '/certificates' },
+    { label: 'Upload a document', hint: 'Passport, guarantor, license', done: certs.length > 0, to: '/certificates' },
+    { label: 'HR document requests', hint: openReqs.length ? `${openReqs.length} waiting for you` : 'Nothing outstanding', done: openReqs.length === 0, to: '/certificates' },
     { label: 'Read announcements', hint: unread.length ? `${unread.length} unread` : 'All caught up', done: unread.length === 0, to: '/inbox' },
   ];
 
@@ -307,7 +307,7 @@ export default function StaffDashboard() {
           <ProgressPill label="Hours this week" value={`${weekHours.toFixed(0)}/${Math.round(scheduledWeekHours) || '—'}h`} fill={scheduledWeekHours ? (weekHours / scheduledWeekHours) * 100 : 0} to="/attendance" />
           <ProgressPill label="Annual leave left" value={`${user.leaveBalance} days`} fill={(user.leaveBalance / 21) * 100} to="/requests" />
           <ProgressPill label="Punctuality · 30 days" value={punctuality == null ? '—' : `${punctuality}%`} fill={punctuality ?? 0} to="/attendance" />
-          <ProgressPill label="Valid certificates" value={`${validCerts}/${certs.length || 0}`} fill={certs.length ? (validCerts / certs.length) * 100 : 0} to="/certificates" />
+          <ProgressPill label="Valid documents" value={`${validCerts}/${certs.length || 0}`} fill={certs.length ? (validCerts / certs.length) * 100 : 0} to="/certificates" />
         </div>
       </div>
 
@@ -321,7 +321,7 @@ export default function StaffDashboard() {
             {openReqs.map((r) => <p key={r._id}>HR has asked you to obtain <b>{r.title}</b>{r.dueDate && ` by ${fmtDate(r.dueDate)}`}.</p>)}
           </div>
           {/* Drops under the message on phones so the text gets the full width */}
-          <Link to="/certificates" className="w-full pl-8 font-semibold underline sm:w-auto sm:pl-0">Manage certificates</Link>
+          <Link to="/certificates" className="w-full pl-8 font-semibold underline sm:w-auto sm:pl-0">Manage documents</Link>
         </div>
       )}
 

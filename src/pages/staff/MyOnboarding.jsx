@@ -6,6 +6,7 @@ import useFetch from '../../lib/useFetch';
 import { useAuth } from '../../context/AuthContext';
 import { Avatar, Badge, Card, Empty, PageHeader, ProgressBar, Spinner, SuccessCheck } from '../../components/ui';
 import { fmtDate, fullName, titleCase } from '../../lib/format';
+import OnboardingPhoto from '../../components/OnboardingPhoto';
 
 const OWNER = { employee: 'You', hr: 'HR', manager: 'Your manager' };
 
@@ -34,7 +35,7 @@ export default function MyOnboarding() {
   const { user } = useAuth();
   const { data: plan, loading, reload } = useFetch('/onboarding/mine');
   if (loading && !plan) return <Spinner />;
-  if (!plan) return <div><PageHeader title="My onboarding" /><Card><Empty icon={Sparkles} title="No onboarding plan">You'll see your checklist here when you join or change role.</Empty></Card></div>;
+  if (!plan) return <div><PageHeader title="My onboarding" /><div className="space-y-6"><OnboardingPhoto /><Card><Empty icon={Sparkles} title="No onboarding plan">You'll see your checklist here when you join or change role.</Empty></Card></div></div>;
 
   const tick = async (t) => {
     try { await api.put(`/onboarding/${plan._id}/tasks/${t._id}`, { done: !t.done }); if (!t.done) toast.success('Nice, one more done'); reload(); } catch (e) { toastError(e); }
@@ -48,6 +49,7 @@ export default function MyOnboarding() {
       <PageHeader title={plan.status === 'completed' ? "You're all set" : `Welcome, ${user.firstName}`} subtitle={plan.template?.name ? `${plan.template.name} · started ${fmtDate(plan.startDate)}` : undefined} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <OnboardingPhoto />
           <Card>
             {plan.status === 'completed' ? (
               <div className="flex animate-fade-up items-center gap-4"><SuccessCheck className="h-14 w-14 shrink-0" /><p><b>Onboarding complete.</b><br /><span className="text-sm text-slate-500">Every task is done. Welcome to the team.</span></p></div>

@@ -49,7 +49,7 @@ export const ADMIN_NAV = [
   { title: 'Policies & compliance', items: [
     { to: '/admin/compliance', label: 'Compliance', icon: ShieldCheck },
     { to: '/admin/policies', label: 'Policies', icon: FileCheck2 },
-    { to: '/admin/certificates', label: 'Certificates', icon: Award, badge: 'certificates' },
+    { to: '/admin/certificates', label: 'Documents', icon: Award, badge: 'certificates' },
     { to: '/admin/audit', label: 'Audit trail', icon: History, area: 'audit' },
   ] },
 ];
@@ -68,7 +68,7 @@ export const STAFF_NAV_MORE = [
   { to: '/desk', label: 'Check-in desk', icon: QrCode, frontDeskOnly: true },
   { to: '/onboarding', label: 'My onboarding', icon: Rocket, onboardingOnly: true },
   { to: '/pay', label: 'My pay', icon: Banknote },
-  { to: '/certificates', label: 'Certificates', icon: Award },
+  { to: '/certificates', label: 'Documents', icon: Award },
   { to: '/attendance', label: 'My attendance', icon: CalendarCheck },
   { to: '/jobs', label: 'Internal jobs', icon: Search },
   { to: '/interviews', label: 'My interviews', icon: Briefcase, interviewersOnly: true },

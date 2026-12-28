@@ -54,7 +54,7 @@ export default function Login() {
         <div className="relative">
           <h1 className="text-4xl font-extrabold leading-tight">People, shifts and<br />compliance in one place.</h1>
           <p className="mt-4 max-w-md text-brand-100">
-            Check in for your shift, view your roster, keep your certificates current, and apply for leave from one portal.
+            Check in for your shift, view your roster, keep your documents current, and apply for leave from one portal.
           </p>
         </div>
         <p className="relative text-sm text-brand-200">© {new Date().getFullYear()} Solucio Hospital · Human Resources</p>

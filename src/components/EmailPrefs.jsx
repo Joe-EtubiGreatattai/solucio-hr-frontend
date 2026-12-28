@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { Card } from './ui';
 
 const OPTIONS = [
-  ['certificates', 'Certificates', 'A certificate is expiring, or HR asks you for one'],
+  ['certificates', 'Documents', 'A license is expiring, or HR asks you for a document'],
   ['pay', 'Payslips', 'Your payslip is ready'],
   ['requests', 'Leave and requests', 'A decision on something you applied for'],
   ['roster', 'Roster changes', 'A shift swap is approved'],

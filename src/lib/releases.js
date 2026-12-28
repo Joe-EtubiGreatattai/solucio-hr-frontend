@@ -1,0 +1,18 @@
+// What's new. Add a release at the TOP with a new id and everyone sees it once at their next sign-in.
+// `audience`: 'admin' or 'staff'. `area` limits an admin item to access levels that can open it.
+// `adminHasOwn`: a staff item that admins don't need, because there is an admin version.
+export const RELEASES = [
+  {
+    id: '2026-12-28',
+    items: [
+      { audience: 'staff', adminHasOwn: true, title: 'Reply to messages from admin', text: 'When an admin messages you, you can now answer from your Inbox.', to: '/inbox' },
+      { audience: 'admin', title: 'Staff can reply to your messages', text: 'Replies to messages you send one person show under that message.', to: '/admin/announcements' },
+      { audience: 'staff', title: 'Add your staff photo', text: 'Upload your official photo once. You can still change your display picture any time.', to: '/onboarding' },
+      { audience: 'staff', adminHasOwn: true, title: 'Certificates are now Documents', text: 'Upload your passport, guarantor form, certificates and licenses.', to: '/certificates' },
+      { audience: 'admin', title: 'Certificates are now Documents', text: 'Four types: Passport, Guarantor, Certificate and License.', to: '/admin/certificates' },
+      { audience: 'admin', title: 'Several roles for one person', text: 'Pick a staff member and give them every role they cover.', to: '/admin/staff?roles=1' },
+      { audience: 'admin', title: 'Search for any feature', text: 'Type in the top search box and tap the card to go straight there.', to: '/admin?search=1' },
+    ],
+  },
+];
+export const LATEST_RELEASE = RELEASES[0].id;

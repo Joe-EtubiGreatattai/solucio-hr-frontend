@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ACCESS_LABEL, accessOf } from '../../lib/access';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowLeft, Award, Bell, FileText, KeyRound, Mail, Pencil, Printer } from 'lucide-react';
+import { ArrowLeft, Award, Bell, FileText, KeyRound, Mail, Pencil, Plus, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { toastError } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
@@ -14,8 +14,10 @@ import { StaffFormModal } from './StaffList';
 import { CertRequestModal, MessageModal } from '../../components/AdminModals';
 import { CertStatus, CertThumb, ExpiryCell, KIND_LABEL } from '../../components/CertificateFile';
 import SignInCodeModal from '../../components/SignInCodeModal';
+import JobRolesModal from '../../components/JobRolesModal';
 import LetterModal from '../../components/LetterModal';
 import { Term } from '../../components/InfoTip';
+import { useConfirm } from '../../components/Confirm';
 
 function Metric({ label, value, sub, tone }) {
   return (
@@ -38,6 +40,7 @@ export default function StaffReport() {
   const [params, setParams] = useSearchParams();
   const letterParam = params.get('letter');
   const [modal, setModal] = useState(null);
+  const ask = useConfirm();
 
   if (loading && !data) return <Spinner />;
   if (!data) return <Empty title="Staff not found" />;
@@ -46,6 +49,12 @@ export default function StaffReport() {
 
   const remind = async (c) => {
     try { await api.post(`/certificates/${c._id}/remind`); toast.success('Reminder sent'); } catch (e) { toastError(e); }
+  };
+
+  const resetPhoto = async () => {
+    const ok = await ask({ title: `Reset ${user.firstName}'s staff photo?`, message: 'The photo is removed from their record and they can upload a new one. Their display picture stays.', confirmLabel: 'Reset photo', tone: 'danger' });
+    if (!ok) return;
+    try { await api.delete(`/users/${user._id}/onboarding-photo`); toast.success('Staff photo reset'); reload(); } catch (e) { toastError(e); }
   };
 
   return (
@@ -61,14 +70,16 @@ export default function StaffReport() {
             {accessOf(user) !== 'staff' && <Badge color="purple">{ACCESS_LABEL[accessOf(user)]}</Badge>}
           </div>
           <p className="text-slate-500">{user.jobTitle || '—'} · {user.department || '—'} · {titleCase(user.employmentType)}</p>
+          {user.jobRoles?.length > 0 && <p className="mt-1.5 flex flex-wrap gap-1">{user.jobRoles.map((r) => <Badge key={r} color="teal">{r}</Badge>)}</p>}
           <p className="mt-1 text-sm text-slate-500">
             <span className="font-mono">{user.staffId}</span> · {user.email} · {user.phone || 'No phone'} · Joined {fmtDate(user.dateJoined)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
           <Button variant="secondary" size="sm" onClick={() => setModal('edit')}><Pencil className="h-4 w-4" /> Edit</Button>
+          <Button variant="secondary" size="sm" onClick={() => setModal('roles')}><Plus className="h-4 w-4" /> Job roles</Button>
           <Button variant="secondary" size="sm" onClick={() => setModal('message')}><Mail className="h-4 w-4" /> Message</Button>
-          <Button variant="secondary" size="sm" onClick={() => setModal('cert')}><Award className="h-4 w-4" /> Request certificate</Button>
+          <Button variant="secondary" size="sm" onClick={() => setModal('cert')}><Award className="h-4 w-4" /> Request document</Button>
           <Button variant="secondary" size="sm" onClick={() => setModal('letter')}><FileText className="h-4 w-4" /> Letter</Button>
           {user.status !== 'inactive' && <Button variant="secondary" size="sm" onClick={() => setModal('code')}><KeyRound className="h-4 w-4" /> Sign-in code</Button>}
           <Button variant="secondary" size="sm" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</Button>
@@ -146,6 +157,13 @@ export default function StaffReport() {
             <div className="mb-1 flex justify-between text-xs text-slate-500"><span>Profile completion</span><span>{user.profileCompletion}%</span></div>
             <ProgressBar value={user.profileCompletion} />
           </div>
+          {user.onboardingPhoto && (
+            <div className="mb-4 flex items-center gap-3">
+              <Avatar user={{ ...user, avatar: user.onboardingPhoto }} size="lg" />
+              <div className="text-sm"><p className="font-medium">Staff photo</p>
+                <button type="button" onClick={resetPhoto} className="font-semibold text-rose-600 hover:underline print:hidden">Reset so they can re-upload</button></div>
+            </div>
+          )}
           <dl className="space-y-2 text-sm">
             {[
               ['Position', user.position ? `${user.position.title} · ${user.position.department}` : 'Not assigned'],
@@ -171,7 +189,7 @@ export default function StaffReport() {
         <Tabs value={tab} onChange={setTab} tabs={[
           { value: 'attendance', label: 'Attendance log', count: attendance.recent.length },
           { value: 'shifts', label: 'Upcoming shifts', count: attendance.upcomingShifts.length },
-          { value: 'certificates', label: 'Certificates', count: certificates.items.length },
+          { value: 'certificates', label: 'Documents', count: certificates.items.length },
           { value: 'requests', label: 'Requests', count: requests.items.length },
           { value: 'notes', label: 'Reports & observations', count: notes.authored.length + notes.about.length },
           { value: 'performance', label: 'Performance', count: performance.reviews.length },
@@ -213,19 +231,19 @@ export default function StaffReport() {
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2 text-sm">
               <Badge color="green">{certificates.counts.valid} approved & valid</Badge>
-              <Badge color="amber">{certificates.counts.expiring} licence{certificates.counts.expiring === 1 ? '' : 's'} expiring</Badge>
-              <Badge color="red">{certificates.counts.expired} licence{certificates.counts.expired === 1 ? '' : 's'} expired</Badge>
+              <Badge color="amber">{certificates.counts.expiring} license{certificates.counts.expiring === 1 ? '' : 's'} expiring</Badge>
+              <Badge color="red">{certificates.counts.expired} license{certificates.counts.expired === 1 ? '' : 's'} expired</Badge>
               {certificates.counts.pendingVerification > 0 && <Link to="/admin/certificates?verification=pending"><Badge color="blue">{certificates.counts.pendingVerification} awaiting approval</Badge></Link>}
               {certificates.counts.rejected > 0 && <Badge color="slate">{certificates.counts.rejected} not approved</Badge>}
               {certificates.requests.filter((r) => r.status === 'open').map((r) => <Badge key={r._id} color="blue">Requested: {r.title}</Badge>)}
             </div>
             <Card bodyClass="p-0">
-              {certificates.items.length === 0 ? <Empty title="No certificates or licences uploaded" /> : (
+              {certificates.items.length === 0 ? <Empty title="No documents uploaded" /> : (
                 <div className="overflow-x-auto"><table className="table"><thead><tr><th>Name</th><th><Term>Type</Term></th><th><Term>Expires</Term></th><th><Term>Status</Term></th><th /></tr></thead>
                   <tbody>{certificates.items.map((c) => (
                     <tr key={c._id}>
                       <td><div className="flex items-center gap-3"><CertThumb cert={c} /><div><p className="font-medium">{c.title}</p><p className="text-xs text-slate-500">{c.issuer}</p></div></div></td>
-                      <td><Badge color={c.kind === 'licence' ? 'blue' : 'slate'}>{KIND_LABEL[c.kind] || 'Certificate'}</Badge></td>
+                      <td><Badge color={c.kind === 'licence' ? 'blue' : 'slate'}>{KIND_LABEL[c.kind] || 'Document'}</Badge></td>
                       <td><ExpiryCell cert={c} /></td><td><CertStatus cert={c} /></td>
                       <td className="whitespace-nowrap text-right">
                         {c.verification === 'verified' && ['expired', 'expiring_soon'].includes(c.expiryStatus) && <Button variant="ghost" size="sm" onClick={() => remind(c)}><Bell className="h-4 w-4" /> Remind</Button>}
@@ -317,6 +335,7 @@ export default function StaffReport() {
       <StaffFormModal open={modal === 'edit'} staff={user} onClose={() => setModal(null)} onSaved={reload} />
       <MessageModal open={modal === 'message'} onClose={() => setModal(null)} users={[user._id]} title={`Message ${user.firstName}`} />
       {(modal === 'letter' || letterParam) && <LetterModal userId={user._id} initialType={letterParam || undefined} onClose={() => { setModal(null); if (letterParam) { params.delete('letter'); setParams(params); } }} />}
+      <JobRolesModal open={modal === 'roles'} userId={user._id} onClose={() => setModal(null)} onSaved={reload} />
       {modal === 'code' && <SignInCodeModal user={user} onClose={() => setModal(null)} />}
       <CertRequestModal open={modal === 'cert'} onClose={() => setModal(null)} users={[user._id]} onSaved={reload} />
     </div>

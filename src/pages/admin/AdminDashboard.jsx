@@ -270,7 +270,7 @@ export default function AdminDashboard() {
         <StatCard highlight title="Active staff" value={data.staff.active} to="/admin/staff" caption={`${data.staff.onLeave} on leave · ${data.staff.byDepartment.length} departments`} />
         <StatCard title="On duty today" value={`${data.today.clockedIn}/${data.today.scheduled}`} to="/admin/attendance" caption={`${data.today.late} late · ${data.today.notYetIn} not checked in${data.waitingAtDesk ? ` · ${data.waitingAtDesk} waiting at desk` : ''}`} />
         <StatCard title="Pending requests" value={data.requests.pending} to="/admin/requests?status=pending" caption="Awaiting a decision" />
-        <StatCard title="Certificates" value={certIssues} to="/admin/certificates?status=expiring_soon" caption={`${data.certificates.expired} licences expired · ${data.certificates.expiring} expiring · ${data.certificates.pending} to approve`} />
+        <StatCard title="Documents" value={certIssues} to="/admin/certificates?status=expiring_soon" caption={`${data.certificates.expired} licenses expired · ${data.certificates.expiring} expiring · ${data.certificates.pending} to approve`} />
       </div>
 
       <div className="stagger mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -342,7 +342,7 @@ export default function AdminDashboard() {
 
           {data.nextExpiring.length > 1 && (
             <Panel>
-              <h2 className="mb-3 flex items-center gap-2 text-[17px] font-medium text-slate-900"><Award className="h-4 w-4 text-slate-500" /> Licences also expiring soon</h2>
+              <h2 className="mb-3 flex items-center gap-2 text-[17px] font-medium text-slate-900"><Award className="h-4 w-4 text-slate-500" /> Licenses also expiring soon</h2>
               <ul className="stagger divide-y divide-slate-100">
                 {data.nextExpiring.slice(1).map((c) => (
                   <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">

@@ -7,6 +7,7 @@ import api from '../lib/api';
 import { Avatar, Modal } from './ui';
 import NotificationBell from './NotificationBell';
 import Logo from './Logo';
+import WhatsNew from './WhatsNew';
 import { useExit } from '../lib/motion';
 import { STAFF_NAV_MAIN, STAFF_NAV_MORE, STAFF_TABS } from '../lib/navigation';
 import useFetch from '../lib/useFetch';
@@ -147,7 +148,8 @@ export default function StaffLayout() {
   const more = STAFF_NAV_MORE.filter((i) => (!i.frontDeskOnly || access === 'front_desk')
     && (!i.managersOnly || team.length > 0 || user?.isDepartmentHead)
     && (!i.interviewersOnly || panel.interviews.length > 0)
-    && (!i.onboardingOnly || onboarding?.status === 'active'));
+    // Also kept while the staff photo is still missing.
+    && (!i.onboardingOnly || onboarding?.status === 'active' || !user?.onboardingPhoto));
   const tabPaths = STAFF_TABS.map((t) => t.to);
   const sheetItems = [...STAFF_NAV_MAIN.filter((n) => !tabPaths.includes(n.to)), ...more];
 
@@ -180,6 +182,7 @@ export default function StaffLayout() {
         <TabBar onMore={() => setMenuOpen(true)} moreActive={menuOpen || !tabPaths.some((p) => (p === '/' ? location.pathname === '/' : location.pathname.startsWith(p)))} />
         <MoreSheet open={menuOpen} onClose={() => setMenuOpen(false)} items={sheetItems} />
       </div>
+      <WhatsNew />
     </div>
   );
 }

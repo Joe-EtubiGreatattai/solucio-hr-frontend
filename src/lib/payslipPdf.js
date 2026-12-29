@@ -24,14 +24,14 @@ export async function downloadPayslipPdf(slip) {
   right.forEach(([k, v], i) => { doc.setTextColor(120).text(k, w / 2 + 10, 110 + i * 16); doc.setTextColor(30).text(String(v), w / 2 + 100, 110 + i * 16); });
 
   const head = { fillColor: BRAND, textColor: 255, fontStyle: 'bold' };
-  autoTable(doc, { startY: 200, margin: { left: 40, right: w / 2 + 5 }, head: [['Earnings', 'Amount']], headStyles: head, styles: { fontSize: 9 },
-    body: [...slip.earnings.map((x) => [x.name, amt(x.amount)]), [{ content: 'Gross pay', styles: { fontStyle: 'bold' } }, { content: amt(slip.gross), styles: { fontStyle: 'bold' } }]],
+  const sched = slip.schedule || { earnings: slip.earnings, totalIncome: slip.gross, deductions: slip.deductions, totalDeductions: slip.totalDeductions };
+  const bold = (label, value) => [{ content: label, styles: { fontStyle: 'bold' } }, { content: amt(value), styles: { fontStyle: 'bold', halign: 'right' } }];
+  autoTable(doc, { startY: 200, margin: { left: 40, right: 40 }, head: [['Pay schedule', 'Amount']], headStyles: head, styles: { fontSize: 9 },
+    body: [...sched.earnings.map((x) => [x.name, amt(x.amount)]), bold('Total income', sched.totalIncome),
+      ...sched.deductions.map((x) => [x.name, amt(x.amount)]), bold('Total deductions', sched.totalDeductions)],
     columnStyles: { 1: { halign: 'right' } } });
-  const leftEnd = doc.lastAutoTable.finalY;
-  autoTable(doc, { startY: 200, margin: { left: w / 2 + 5, right: 40 }, head: [['Deductions', 'Amount']], headStyles: head, styles: { fontSize: 9 },
-    body: [...slip.deductions.map((x) => [x.name, amt(x.amount)]), [{ content: 'Total deductions', styles: { fontStyle: 'bold' } }, { content: amt(slip.totalDeductions), styles: { fontStyle: 'bold' } }]],
-    columnStyles: { 1: { halign: 'right' } } });
-  const y = Math.max(leftEnd, doc.lastAutoTable.finalY) + 24;
+  let y = doc.lastAutoTable.finalY + 16;
+  if (y > doc.internal.pageSize.getHeight() - 120) { doc.addPage(); y = 40; }
 
   doc.setFillColor(239, 252, 249).roundedRect(40, y, w - 80, 56, 8, 8, 'F');
   doc.setTextColor(...BRAND).setFont('helvetica', 'bold').setFontSize(12).text('Net pay', 56, y + 34);

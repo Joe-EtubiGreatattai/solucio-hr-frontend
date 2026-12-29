@@ -37,15 +37,30 @@ function SlipSummary({ slip }) {
   );
 }
 
+// Line by line in the payroll schedule's order: pay, total income, deductions, net pay.
+function Schedule({ slip }) {
+  const s = slip.schedule || { earnings: slip.earnings, totalIncome: slip.gross, deductions: slip.deductions, totalDeductions: slip.totalDeductions, net: slip.net };
+  return (
+    <div className="space-y-3">
+      <ul className="divide-y divide-slate-100">
+        {s.earnings.map((l, i) => <Row key={i} l={l} cls={l.amount < 0 ? 'text-rose-600' : ''} />)}
+        <Row l={{ name: 'Total income', amount: s.totalIncome }} cls="font-semibold" />
+      </ul>
+      <p className="label"><Term>Deductions</Term></p>
+      <ul className="divide-y divide-slate-100">
+        {s.deductions.map((l, i) => <Row key={i} l={l} />)}
+        <Row l={{ name: 'Total deductions', amount: s.totalDeductions }} cls="font-semibold" />
+      </ul>
+      <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3"><span className="font-semibold text-brand-900">Net pay</span><span className="text-2xl font-semibold text-brand-900">{fmtMoney(s.net)}</span></div>
+    </div>
+  );
+}
+
 export function PayslipBreakdown({ slip }) {
   return (
     <div className="space-y-4">
       <SlipSummary slip={slip} />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div><p className="label"><Term>Earnings</Term></p><ul className="divide-y divide-slate-100">{slip.earnings.map((l, i) => <Row key={i} l={l} cls={l.amount < 0 ? 'text-rose-600' : ''} />)}<Row l={{ name: 'Gross pay', amount: slip.gross }} cls="font-semibold" /></ul></div>
-        <div><p className="label"><Term>Deductions</Term></p><ul className="divide-y divide-slate-100">{slip.deductions.map((l, i) => <Row key={i} l={l} />)}<Row l={{ name: 'Total deductions', amount: slip.totalDeductions }} cls="font-semibold" /></ul></div>
-      </div>
-      <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3"><span className="font-semibold text-brand-900">Net pay</span><span className="text-2xl font-semibold text-brand-900">{fmtMoney(slip.net)}</span></div>
+      <Schedule slip={slip} />
       <div><p className="label"><Term>Paid by the hospital on top</Term></p><ul className="divide-y divide-slate-100">{slip.employerContributions.map((l, i) => <Row key={i} l={l} />)}</ul></div>
       {slip.notes?.length > 0 && <p className="text-xs text-slate-500">{slip.notes.join(' · ')}</p>}
     </div>

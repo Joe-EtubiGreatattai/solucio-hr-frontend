@@ -3,6 +3,13 @@
 // `adminHasOwn`: a staff item that admins don't need, because there is an admin version.
 export const RELEASES = [
   {
+    id: '2026-12-29',
+    items: [
+      { audience: 'admin', area: 'pay', title: 'Payroll import reads your schedule', text: 'Import from Excel now accepts the December payroll file. Blank cells keep what is already there.', to: '/admin/payroll?tab=compensation&import=1' },
+      { audience: 'staff', title: 'Your pay, line by line', text: 'Basic, each allowance, total income, tax, loan and other deductions, then net pay.', to: '/pay' },
+    ],
+  },
+  {
     id: '2026-12-28',
     items: [
       { audience: 'staff', adminHasOwn: true, title: 'Reply to messages from admin', text: 'When an admin messages you, you can now answer from your Inbox.', to: '/inbox' },
@@ -16,3 +23,6 @@ export const RELEASES = [
   },
 ];
 export const LATEST_RELEASE = RELEASES[0].id;
+
+// Everything released since the person last looked. Ids are dates, newest first.
+export const unseenItems = (releases, seen) => releases.filter((r) => r.id > (seen || '')).flatMap((r) => r.items);

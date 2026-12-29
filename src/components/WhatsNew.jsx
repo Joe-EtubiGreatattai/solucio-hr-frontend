@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { LATEST_RELEASE, RELEASES } from '../lib/releases';
+import { LATEST_RELEASE, RELEASES, unseenItems } from '../lib/releases';
 import { Button, Modal } from './ui';
 
 // Shown once per person after an update. Tapping a change goes to it.
@@ -11,8 +11,8 @@ export default function WhatsNew({ onOpenChange }) {
   const { user, setUser, isAdmin, can } = useAuth();
   const navigate = useNavigate();
   const [dismissed, setDismissed] = useState(false);
-  const items = RELEASES[0].items.filter((i) => (i.audience === 'admin' ? isAdmin && can(i.area || 'hr') : !(isAdmin && i.adminHasOwn)));
-  const open = !dismissed && !!user && user.seenRelease !== LATEST_RELEASE && items.length > 0;
+  const items = unseenItems(RELEASES, user?.seenRelease).filter((i) => (i.audience === 'admin' ? isAdmin && can(i.area || 'hr') : !(isAdmin && i.adminHasOwn)));
+  const open = !dismissed && !!user && items.length > 0;
   useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
 
   const done = () => {

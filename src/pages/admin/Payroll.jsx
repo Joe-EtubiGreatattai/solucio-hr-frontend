@@ -153,7 +153,7 @@ function PayrollImport({ onClose, onApplied }) {
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button loading={busy} disabled={!preview || !preview.matched} onClick={apply}>Apply to {preview?.matched || 0} staff</Button></>}>
       <div className="space-y-4">
-        <p className="text-sm text-slate-600">Upload the payroll schedule (.xlsx). Each row updates that staff member's basic salary, allowances (Transport / Responsibility / Administrative), any loan deduction, and their account number. PAYE is worked out by the system, so it's ignored here.</p>
+        <p className="text-sm text-slate-600">Upload the payroll schedule (.xlsx). Each row updates that staff member's basic salary, allowances (Transport / Responsibility / Administrative), loan deduction and account number. A blank cell leaves what's there unchanged. PAYE, Total Income and Net Pay are ignored.</p>
         <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 hover:border-brand-500 hover:bg-brand-50/40">
           <FileSpreadsheet className="h-6 w-6 text-brand-700" />
           <span className="text-sm font-medium">{file ? file.name : 'Choose the payroll schedule (.xlsx)'}</span>
@@ -166,19 +166,21 @@ function PayrollImport({ onClose, onApplied }) {
             <div className="flex flex-wrap gap-2 text-sm">
               <Badge color="green">{preview.matched} matched</Badge>
               {preview.unmatched > 0 && <Badge color="amber">{preview.unmatched} unmatched</Badge>}
+              {preview.skipped > 0 && <Badge color="slate">{preview.skipped} skipped</Badge>}
               <span className="text-slate-500">of {preview.total} rows</span>
             </div>
             {preview.unmatched > 0 && <p className="text-xs text-slate-500">Unmatched rows are skipped. Match by making the spreadsheet email match the staff member's email, then re-upload.</p>}
+            {preview.matched === 0 && preview.skipped > 0 && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">No rows can be imported. If the salary cells look filled in Excel, open the file, save it again and re-upload.</p>}
             <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
               <table className="table text-sm">
                 <thead><tr><th>Row</th><th>Staff</th><th>Basic</th><th>Allowances</th><th>Loan</th><th>Account</th></tr></thead>
                 <tbody>
                   {preview.results.map((r) => (
-                    <tr key={r.rowNo} className={r.matched ? '' : 'bg-amber-50/60'}>
+                    <tr key={r.rowNo} className={r.skipped ? 'text-slate-400' : r.matched ? '' : 'bg-amber-50/60'}>
                       <td>{r.name}{r.email ? <span className="block text-xs text-slate-400">{r.email}</span> : null}</td>
-                      <td>{r.matched ? r.matched.name : <Badge color="amber">Unmatched</Badge>}</td>
-                      <td>{fmtMoney(r.basic)}</td>
-                      <td>{fmtMoney(sum(r.allowances))}</td>
+                      <td>{r.skipped ? <Badge color="slate">Skipped: {r.skipped.toLowerCase()}</Badge> : r.matched ? r.matched.name : <Badge color="amber">Unmatched</Badge>}</td>
+                      <td>{r.basic ? fmtMoney(r.basic) : '—'}</td>
+                      <td>{r.allowances?.length ? fmtMoney(sum(r.allowances)) : '—'}</td>
                       <td>{r.loan ? fmtMoney(r.loan) : '—'}</td>
                       <td className="font-mono text-xs">{r.account || '—'}</td>
                     </tr>

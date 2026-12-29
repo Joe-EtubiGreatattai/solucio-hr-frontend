@@ -37,10 +37,10 @@ export async function downloadPayslipPdf(slip) {
   doc.setTextColor(...BRAND).setFont('helvetica', 'bold').setFontSize(12).text('Net pay', 56, y + 34);
   doc.setFontSize(20).text(amt(slip.net), w - 56, y + 36, { align: 'right' });
 
-  autoTable(doc, { startY: y + 76, margin: { left: 40, right: 40 }, head: [['Paid by the hospital on your behalf', 'Amount']], headStyles: { fillColor: [100, 116, 139], textColor: 255 }, styles: { fontSize: 9 },
+  if (slip.employerContributions.length) autoTable(doc, { startY: y + 76, margin: { left: 40, right: 40 }, head: [['Paid by the hospital on your behalf', 'Amount']], headStyles: { fillColor: [100, 116, 139], textColor: 255 }, styles: { fontSize: 9 },
     body: slip.employerContributions.map((x) => [x.name, amt(x.amount)]), columnStyles: { 1: { halign: 'right' } } });
   if (slip.ytd) {
-    autoTable(doc, { startY: doc.lastAutoTable.finalY + 16, margin: { left: 40, right: 40 }, head: [['Year to date', 'Gross', 'PAYE', 'Pension', 'Net']], headStyles: { fillColor: [100, 116, 139], textColor: 255 }, styles: { fontSize: 9 },
+    autoTable(doc, { startY: slip.employerContributions.length ? doc.lastAutoTable.finalY + 16 : y + 76, margin: { left: 40, right: 40 }, head: [['Year to date', 'Gross', 'PAYE', 'Pension', 'Net']], headStyles: { fillColor: [100, 116, 139], textColor: 255 }, styles: { fontSize: 9 },
       body: [[`${slip.ytd.months} month(s)`, amt(slip.ytd.gross), amt(slip.ytd.paye), amt(slip.ytd.pension), amt(slip.ytd.net)]] });
   }
   if (slip.notes?.length) doc.setFont('helvetica', 'italic').setFontSize(8).setTextColor(110).text(slip.notes.join(' · '), 40, doc.lastAutoTable.finalY + 20);

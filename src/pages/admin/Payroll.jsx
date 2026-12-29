@@ -66,6 +66,7 @@ function CompensationEditor({ userId, onClose, onSaved }) {
     <Modal open onClose={onClose} title={`Pay · ${fullName(data.user)}`} size="xl" footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button form="comp-form">Save</Button></>}>
       <form id="comp-form" onSubmit={save} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          {c?.sheet && <p role="note" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Pay comes from the imported schedule (net {fmtMoney(c.sheet.net)}). Changing salary, allowances or deductions switches this person to HR’s own calculation (PAYE, pension, NHF) until the next import.</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Grade"><select className="input" value={form.grade} onChange={(e) => { const g = grades.find((x) => x._id === e.target.value); setF({ ...form, grade: e.target.value, allowances: g?.allowances || form.allowances }); }}><option value="">—</option>{grades.map((g) => <option key={g._id} value={g._id}>{g.code} · {g.name}</option>)}</select></Field>
             <Field label="Monthly basic (₦)" hint={grade ? `${grade.code} band ${fmtMoney(grade.minSalary)}–${fmtMoney(grade.maxSalary)}` : undefined}>
@@ -153,7 +154,7 @@ function PayrollImport({ onClose, onApplied }) {
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button loading={busy} disabled={!preview || !preview.matched} onClick={apply}>Apply to {preview?.matched || 0} staff</Button></>}>
       <div className="space-y-4">
-        <p className="text-sm text-slate-600">Upload the payroll schedule (.xlsx). Each row updates that staff member's basic salary, allowances (Transport / Responsibility / Administrative), loan deduction and account number. A blank cell leaves what's there unchanged. PAYE, Total Income and Net Pay are ignored.</p>
+        <p className="text-sm text-slate-600">Upload the payroll schedule (.xlsx). Each row updates that staff member's basic salary, allowances (Transport / Responsibility / Administrative), loan deduction, PAYE Tax, Net Pay and account number. Staff see these figures exactly: no pension, NHF or PAYE is calculated on top.</p>
         <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 hover:border-brand-500 hover:bg-brand-50/40">
           <FileSpreadsheet className="h-6 w-6 text-brand-700" />
           <span className="text-sm font-medium">{file ? file.name : 'Choose the payroll schedule (.xlsx)'}</span>
@@ -170,10 +171,11 @@ function PayrollImport({ onClose, onApplied }) {
               <span className="text-slate-500">of {preview.total} rows</span>
             </div>
             {preview.unmatched > 0 && <p className="text-xs text-slate-500">Unmatched rows are skipped. Match by making the spreadsheet email match the staff member's email, then re-upload.</p>}
+            {preview.results.some((r) => r.differs) && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Some rows’ Net Pay doesn’t equal income less PAYE and loan. Staff will see the Net Pay as written, so check those rows first.</p>}
             {preview.matched === 0 && preview.skipped > 0 && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">No rows can be imported. If the salary cells look filled in Excel, open the file, save it again and re-upload.</p>}
             <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
               <table className="table text-sm">
-                <thead><tr><th>Row</th><th>Staff</th><th>Basic</th><th>Allowances</th><th>Loan</th><th>Account</th></tr></thead>
+                <thead><tr><th>Row</th><th>Staff</th><th>Basic</th><th>Allowances</th><th>Loan</th><th>PAYE</th><th>Net pay</th><th>Account</th></tr></thead>
                 <tbody>
                   {preview.results.map((r) => (
                     <tr key={r.rowNo} className={r.skipped ? 'text-slate-400' : r.matched ? '' : 'bg-amber-50/60'}>
@@ -182,6 +184,8 @@ function PayrollImport({ onClose, onApplied }) {
                       <td>{r.basic ? fmtMoney(r.basic) : '—'}</td>
                       <td>{r.allowances?.length ? fmtMoney(sum(r.allowances)) : '—'}</td>
                       <td>{r.loan ? fmtMoney(r.loan) : '—'}</td>
+                      <td>{r.paye != null ? fmtMoney(r.paye) : '—'}</td>
+                      <td>{r.net != null ? fmtMoney(r.net) : '—'}{r.differs && <span className="block text-xs text-amber-700">Doesn’t add up</span>}</td>
                       <td className="font-mono text-xs">{r.account || '—'}</td>
                     </tr>
                   ))}

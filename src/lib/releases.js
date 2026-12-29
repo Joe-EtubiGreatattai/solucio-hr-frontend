@@ -3,6 +3,12 @@
 // `adminHasOwn`: a staff item that admins don't need, because there is an admin version.
 export const RELEASES = [
   {
+    id: '2026-12-29b',
+    items: [
+      { audience: 'admin', area: 'pay', title: 'Pay now matches your schedule', text: 'Imported staff are paid the sheet\u2019s PAYE, loan and Net Pay. Import the file again to apply it.', to: '/admin/payroll?tab=compensation&import=1' },
+    ],
+  },
+  {
     id: '2026-12-29',
     items: [
       { audience: 'admin', area: 'pay', title: 'Payroll import reads your schedule', text: 'Import from Excel now accepts the December payroll file. Blank cells keep what is already there.', to: '/admin/payroll?tab=compensation&import=1' },

@@ -61,7 +61,7 @@ export function PayslipBreakdown({ slip }) {
     <div className="space-y-4">
       <SlipSummary slip={slip} />
       <Schedule slip={slip} />
-      <div><p className="label"><Term>Paid by the hospital on top</Term></p><ul className="divide-y divide-slate-100">{slip.employerContributions.map((l, i) => <Row key={i} l={l} />)}</ul></div>
+      {slip.employerContributions.length > 0 && <div><p className="label"><Term>Paid by the hospital on top</Term></p><ul className="divide-y divide-slate-100">{slip.employerContributions.map((l, i) => <Row key={i} l={l} />)}</ul></div>}
       {slip.notes?.length > 0 && <p className="text-xs text-slate-500">{slip.notes.join(' · ')}</p>}
     </div>
   );

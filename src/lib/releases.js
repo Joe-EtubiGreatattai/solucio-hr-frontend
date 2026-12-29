@@ -3,6 +3,13 @@
 // `adminHasOwn`: a staff item that admins don't need, because there is an admin version.
 export const RELEASES = [
   {
+    id: '2026-12-29c',
+    items: [
+      { audience: 'admin', area: 'pay', title: 'Check the payroll before saving', text: 'After uploading, edit any name or figure, choose the staff member, then save.', to: '/admin/payroll?tab=compensation&import=1' },
+      { audience: 'staff', title: 'Each allowance on its own line', text: 'Your pay lists every allowance with the name and amount on the payroll schedule.', to: '/pay' },
+    ],
+  },
+  {
     id: '2026-12-29b',
     items: [
       { audience: 'admin', area: 'pay', title: 'Pay now matches your schedule', text: 'Imported staff are paid the sheet\u2019s PAYE, loan and Net Pay. Import the file again to apply it.', to: '/admin/payroll?tab=compensation&import=1' },

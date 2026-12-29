@@ -1,4 +1,4 @@
-import { fmtMoney } from './format';
+import { fmtPay } from './format';
 
 const BRAND = [15, 118, 110];
 const periodLabel = (p) => { const [y, m] = p.split('-'); return new Date(y, m - 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); };
@@ -10,7 +10,7 @@ export async function downloadPayslipPdf(slip) {
   const w = doc.internal.pageSize.getWidth();
   const e = slip.employee;
   // jsPDF's built-in fonts have no ₦ glyph, so amounts use "NGN".
-  const amt = (n) => fmtMoney(n).replace('₦', 'NGN ');
+  const amt = (n) => fmtPay(n).replace('₦', 'NGN ');
 
   doc.setFillColor(...BRAND).rect(0, 0, w, 80, 'F');
   doc.setTextColor(255).setFont('helvetica', 'bold').setFontSize(18).text(slip.organisation || 'Solucio Hospital', 40, 36);

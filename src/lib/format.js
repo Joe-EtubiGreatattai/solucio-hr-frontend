@@ -2,6 +2,8 @@ export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { d
 export const fmtTime = (d) => (d ? new Date(d).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—');
 export const fmtDateTime = (d) => (d ? `${fmtDate(d)}, ${fmtTime(d)}` : '—');
 export const fmtMoney = (n) => (n == null ? '—' : new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n));
+// Pay lines show the exact amount, kobo included, so they match the payroll schedule.
+export const fmtPay = (n) => (n == null || Number.isInteger(n) ? fmtMoney(n) : new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2 }).format(n));
 export const fmtMinutes = (m) => (m ? `${Math.floor(m / 60)}h ${m % 60}m` : '0h');
 export const titleCase = (s = '') => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 export const fullName = (u) => (u ? `${u.firstName} ${u.lastName}` : 'Unknown');

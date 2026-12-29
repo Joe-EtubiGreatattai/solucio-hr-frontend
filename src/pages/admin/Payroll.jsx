@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Banknote, Pencil, Plus, Scale, Trash2, TrendingUp, UploadCloud, FileSpreadsheet } from 'lucide-react';
+import { AlertTriangle, Banknote, Pencil, Plus, Scale, Trash2, TrendingUp, UploadCloud } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { toastError } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
 import { useConfirm } from '../../components/Confirm';
 import MoneyFlow from '../../components/MoneyFlow';
 import { Avatar, Badge, Button, Card, Empty, Field, IconButton, Modal, PageHeader, Spinner, Tabs } from '../../components/ui';
-import { fmtDate, fmtMoney, fullName, periodLabel, titleCase, ymd } from '../../lib/format';
+import { fmtDate, fmtMoney, fmtPay, fullName, periodLabel, titleCase, ymd } from '../../lib/format';
 import { Term } from '../../components/InfoTip';
 import MoneyInput from '../../components/MoneyInput';
+import PayrollImport from './PayrollImport';
 
 const RUN_COLOR = { draft: 'amber', approved: 'blue', paid: 'green' };
 const idOf = (v) => (v && typeof v === 'object' ? v._id : v || '');
@@ -66,7 +67,7 @@ function CompensationEditor({ userId, onClose, onSaved }) {
     <Modal open onClose={onClose} title={`Pay · ${fullName(data.user)}`} size="xl" footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button form="comp-form">Save</Button></>}>
       <form id="comp-form" onSubmit={save} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          {c?.sheet && <p role="note" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Pay comes from the imported schedule (net {fmtMoney(c.sheet.net)}). Changing salary, allowances or deductions switches this person to HR’s own calculation (PAYE, pension, NHF) until the next import.</p>}
+          {c?.sheet && <p role="note" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Pay comes from the imported schedule (net {fmtPay(c.sheet.net)}). Changing salary, allowances or deductions switches this person to HR’s own calculation (PAYE, pension, NHF) until the next import.</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Grade"><select className="input" value={form.grade} onChange={(e) => { const g = grades.find((x) => x._id === e.target.value); setF({ ...form, grade: e.target.value, allowances: g?.allowances || form.allowances }); }}><option value="">—</option>{grades.map((g) => <option key={g._id} value={g._id}>{g.code} · {g.name}</option>)}</select></Field>
             <Field label="Monthly basic (₦)" hint={grade ? `${grade.code} band ${fmtMoney(grade.minSalary)}–${fmtMoney(grade.maxSalary)}` : undefined}>
@@ -113,92 +114,6 @@ function CompensationEditor({ userId, onClose, onSaved }) {
   );
 }
 
-// Import pay packages from a payroll schedule (.xlsx): preview who matches, then apply.
-function PayrollImport({ onClose, onApplied }) {
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  const run = async (selected, apply) => {
-    const fd = new FormData();
-    fd.append('file', selected);
-    const { data } = await api.post(`/payroll/import-compensation?apply=${apply ? 1 : 0}`, fd);
-    return data;
-  };
-
-  const choose = async (f) => {
-    setError(''); setPreview(null); setFile(f);
-    if (!f) return;
-    setBusy(true);
-    try { setPreview(await run(f, false)); }
-    catch (e) { setError(e?.response?.data?.message || e?.message || 'Could not read that file'); }
-    finally { setBusy(false); }
-  };
-
-  const apply = async () => {
-    if (!file) return;
-    setBusy(true); setError('');
-    try {
-      const data = await run(file, true);
-      toast.success(`Pay updated for ${data.applied} staff`);
-      onApplied();
-    } catch (e) { setError(e?.response?.data?.message || e?.message || 'Import failed'); }
-    finally { setBusy(false); }
-  };
-
-  const sum = (a) => (a || []).reduce((t, x) => t + (x.amount || 0), 0);
-
-  return (
-    <Modal open onClose={onClose} title="Import pay from a schedule" size="xl"
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button loading={busy} disabled={!preview || !preview.matched} onClick={apply}>Apply to {preview?.matched || 0} staff</Button></>}>
-      <div className="space-y-4">
-        <p className="text-sm text-slate-600">Upload the payroll schedule (.xlsx). Each row updates that staff member's basic salary, allowances (Transport / Responsibility / Administrative), loan deduction, PAYE Tax, Net Pay and account number. Staff see these figures exactly: no pension, NHF or PAYE is calculated on top.</p>
-        <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 hover:border-brand-500 hover:bg-brand-50/40">
-          <FileSpreadsheet className="h-6 w-6 text-brand-700" />
-          <span className="text-sm font-medium">{file ? file.name : 'Choose the payroll schedule (.xlsx)'}</span>
-          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={(e) => choose(e.target.files?.[0] || null)} />
-        </label>
-        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-        {busy && !preview && <Spinner />}
-        {preview && (
-          <>
-            <div className="flex flex-wrap gap-2 text-sm">
-              <Badge color="green">{preview.matched} matched</Badge>
-              {preview.unmatched > 0 && <Badge color="amber">{preview.unmatched} unmatched</Badge>}
-              {preview.skipped > 0 && <Badge color="slate">{preview.skipped} skipped</Badge>}
-              <span className="text-slate-500">of {preview.total} rows</span>
-            </div>
-            {preview.unmatched > 0 && <p className="text-xs text-slate-500">Unmatched rows are skipped. Match by making the spreadsheet email match the staff member's email, then re-upload.</p>}
-            {preview.results.some((r) => r.differs) && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Some rows’ Net Pay doesn’t equal income less PAYE and loan. Staff will see the Net Pay as written, so check those rows first.</p>}
-            {preview.matched === 0 && preview.skipped > 0 && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">No rows can be imported. If the salary cells look filled in Excel, open the file, save it again and re-upload.</p>}
-            <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
-              <table className="table text-sm">
-                <thead><tr><th>Row</th><th>Staff</th><th>Basic</th><th>Allowances</th><th>Loan</th><th>PAYE</th><th>Net pay</th><th>Account</th></tr></thead>
-                <tbody>
-                  {preview.results.map((r) => (
-                    <tr key={r.rowNo} className={r.skipped ? 'text-slate-400' : r.matched ? '' : 'bg-amber-50/60'}>
-                      <td>{r.name}{r.email ? <span className="block text-xs text-slate-400">{r.email}</span> : null}</td>
-                      <td>{r.skipped ? <Badge color="slate">Skipped: {r.skipped.toLowerCase()}</Badge> : r.matched ? r.matched.name : <Badge color="amber">Unmatched</Badge>}</td>
-                      <td>{r.basic ? fmtMoney(r.basic) : '—'}</td>
-                      <td>{r.allowances?.length ? fmtMoney(sum(r.allowances)) : '—'}</td>
-                      <td>{r.loan ? fmtMoney(r.loan) : '—'}</td>
-                      <td>{r.paye != null ? fmtMoney(r.paye) : '—'}</td>
-                      <td>{r.net != null ? fmtMoney(r.net) : '—'}{r.differs && <span className="block text-xs text-amber-700">Doesn’t add up</span>}</td>
-                      <td className="font-mono text-xs">{r.account || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
 function Compensation() {
   const { data: rows, loading, reload } = useFetch('/payroll/compensation', { initial: [] });
   const [editing, setEditing] = useState(null);
@@ -229,7 +144,7 @@ function Compensation() {
           ))}</tbody>
         </table></div>
       )}</Card>
-      {importing && <PayrollImport onClose={() => setImporting(false)} onApplied={() => { setImporting(false); reload(); }} />}
+      {importing && <PayrollImport staff={rows.map((r) => r.user)} onClose={() => setImporting(false)} onApplied={() => { setImporting(false); reload(); }} />}
       {editing && <CompensationEditor userId={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </>
   );

@@ -6,13 +6,13 @@ import api, { toastError } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
 import { useConfirm } from '../../components/Confirm';
 import { Avatar, Badge, Button, Card, Empty, IconButton, Modal, Spinner } from '../../components/ui';
-import { fmtDateTime, fmtMoney, periodLabel, titleCase } from '../../lib/format';
+import { fmtDateTime, fmtMoney, fmtPay, periodLabel, titleCase } from '../../lib/format';
 import { downloadCsv, downloadPayslipPdf } from '../../lib/payslipPdf';
 import MoneyFlow from '../../components/MoneyFlow';
 import { Term } from '../../components/InfoTip';
 import MoneyInput from '../../components/MoneyInput';
 
-const Row = ({ l, cls = '' }) => <li className={`flex justify-between gap-3 py-1.5 text-sm ${cls}`}><span><Term>{l.name}</Term></span><span className="tabular-nums">{fmtMoney(l.amount)}</span></li>;
+const Row = ({ l, cls = '' }) => <li className={`flex justify-between gap-3 py-1.5 text-sm ${cls}`}><span><Term>{l.name}</Term></span><span className="tabular-nums">{fmtPay(l.amount)}</span></li>;
 
 // Gross → minus deductions → take-home, plus what the hospital pays on top.
 function SlipSummary({ slip }) {
@@ -28,7 +28,7 @@ function SlipSummary({ slip }) {
         {steps.map(([l, v, cls], i) => (
           <div key={l} className="contents">
             {i > 0 && <span className="hidden text-center text-lg text-slate-400 sm:block" aria-hidden="true">{i === 1 ? '−' : '='}</span>}
-            <div className={`rounded-2xl p-3 ${cls}`}><p className="text-xs opacity-80">{l}</p><p className="text-lg font-semibold">{fmtMoney(Math.abs(v))}</p></div>
+            <div className={`rounded-2xl p-3 ${cls}`}><p className="text-xs opacity-80">{l}</p><p className="text-lg font-semibold">{fmtPay(Math.abs(v))}</p></div>
           </div>
         ))}
       </div>
@@ -51,7 +51,7 @@ function Schedule({ slip }) {
         {s.deductions.map((l, i) => <Row key={i} l={l} />)}
         <Row l={{ name: 'Total deductions', amount: s.totalDeductions }} cls="font-semibold" />
       </ul>
-      <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3"><span className="font-semibold text-brand-900">Net pay</span><span className="text-2xl font-semibold text-brand-900">{fmtMoney(s.net)}</span></div>
+      <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3"><span className="font-semibold text-brand-900">Net pay</span><span className="text-2xl font-semibold text-brand-900">{fmtPay(s.net)}</span></div>
     </div>
   );
 }

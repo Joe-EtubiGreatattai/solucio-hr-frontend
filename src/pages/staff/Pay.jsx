@@ -5,7 +5,7 @@ import api, { toastError } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
 import { useConfirm } from '../../components/Confirm';
 import { Badge, Button, Card, Empty, IconButton, Modal, PageHeader, ProgressBar, Spinner } from '../../components/ui';
-import { fmtDate, fmtMoney, periodLabel, titleCase } from '../../lib/format';
+import { fmtDate, fmtMoney, fmtPay, periodLabel, titleCase } from '../../lib/format';
 import { downloadPayslipPdf } from '../../lib/payslipPdf';
 import { PayslipBreakdown } from '../admin/PayrollRun';
 import { Term } from '../../components/InfoTip';
@@ -64,11 +64,11 @@ export default function Pay() {
         <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="animate-fade-up rounded-3xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 p-6 text-white shadow-sm lg:col-span-1 lg:self-start">
             <p className="text-sm text-brand-100"><Term>Estimated take-home this month</Term></p>
-            <p className="mt-2 text-4xl font-semibold">{fmtMoney(est?.net)}</p>
-            <p className="mt-1 text-sm text-brand-100">from {fmtMoney(est?.gross)} gross · final figure on your payslip</p>
+            <p className="mt-2 text-4xl font-semibold">{fmtPay(est?.net)}</p>
+            <p className="mt-1 text-sm text-brand-100">from {fmtPay(est?.gross)} gross · final figure on your payslip</p>
             <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
-              <div><dt className="text-brand-100"><Term>Basic</Term></dt><dd className="font-semibold">{fmtMoney(c.basicSalary)}</dd></div>
-              <div><dt className="text-brand-100"><Term>Tax (PAYE)</Term></dt><dd className="font-semibold">{fmtMoney(est?.paye)}</dd></div>
+              <div><dt className="text-brand-100"><Term>Basic</Term></dt><dd className="font-semibold">{fmtPay(c.basicSalary)}</dd></div>
+              <div><dt className="text-brand-100"><Term>Tax (PAYE)</Term></dt><dd className="font-semibold">{fmtPay(est?.paye)}</dd></div>
             </dl>
           </div>
           <Card title="This month's breakdown" className="lg:col-span-2">{est ? <PayslipBreakdown slip={est} /> : <Spinner />}</Card>
@@ -87,9 +87,9 @@ export default function Pay() {
           {slips.length === 0 ? <Empty title="No payslips yet">They appear once HR approves the month's payroll.</Empty> : (
             <ul className="stagger divide-y divide-slate-100">{slips.map((s) => (
               <li key={s._id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <button className="min-w-40 flex-1 text-left" onClick={() => open(s._id)}><span className="block font-medium">{periodLabel(s.period)}</span><span className="text-xs text-slate-500">Gross {fmtMoney(s.gross)} · tax {fmtMoney(s.paye)}</span>
+                <button className="min-w-40 flex-1 text-left" onClick={() => open(s._id)}><span className="block font-medium">{periodLabel(s.period)}</span><span className="text-xs text-slate-500">Gross {fmtPay(s.gross)} · tax {fmtPay(s.paye)}</span>
                   {s.payment?.paidAt && <span className="mt-0.5 block text-xs font-medium text-emerald-700">{s.payment.test ? 'Test payment' : 'Paid'} {fmtDate(s.payment.paidAt)}{s.payment.accountLast4 && ` · ${s.payment.bankName || 'bank'} •••• ${s.payment.accountLast4}`}</span>}</button>
-                <span className="font-semibold">{fmtMoney(s.net)}</span>
+                <span className="font-semibold">{fmtPay(s.net)}</span>
                 <IconButton icon={FileDown} label={`Download ${periodLabel(s.period)} payslip`} onClick={() => pdf(s._id)} />
               </li>
             ))}</ul>

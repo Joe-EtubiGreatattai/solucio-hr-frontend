@@ -81,28 +81,40 @@ function rowColumns(cells) {
 
 const paragraphText = (xml) => blocks(xml, 'w:p').map(unescapeXml);
 
-// The staff key ("A=Grace, B=Mariam") — scanned across the whole document, since some rosters put it
-// below the table rather than above it.
+// The staff key — scanned across the whole document, since some rosters put it below the table rather than
+// above it. Usually "A=Grace, B=Mariam"; some are typed "A-GRACE, B- MARIAM".
 function parseKey(xml) {
-  const key = [];
-  const seen = new Set();
-  const keyRe = /([A-Za-z])\s*=\s*([A-Za-z][A-Za-z.'\- ]*?)\s*(?=,|;|$|\n|[A-Za-z]\s*=)/g;
-  for (const line of paragraphText(xml)) {
-    let km;
-    keyRe.lastIndex = 0;
-    while ((km = keyRe.exec(line))) {
-      const letter = km[1].toUpperCase();
-      const name = km[2].trim();
-      if (name && !seen.has(letter)) { seen.add(letter); key.push({ letter, name }); }
+  const lines = paragraphText(xml);
+  const scan = (sep, minPerLine) => {
+    const key = [];
+    const seen = new Set();
+    // The letter must stand alone, so "CO-ORDINATOR" or "Anne-Marie" are not read as keys.
+    const letter = `(?<![A-Za-z])([A-Za-z])\\s*${sep}`;
+    const keyRe = new RegExp(`${letter}\\s*([A-Za-z][A-Za-z.'\\- ]*?)\\s*(?=,|;|$|${letter.replace('([A-Za-z])', '[A-Za-z]')})`, 'g');
+    for (const line of lines) {
+      const found = [...line.matchAll(keyRe)];
+      if (found.length < minPerLine) continue;
+      for (const m of found) {
+        const l = m[1].toUpperCase();
+        const name = m[2].trim().replace(sep === '=' ? /$^/ : /\.+$/, '');
+        if (name && !seen.has(l)) { seen.add(l); key.push({ letter: l, name }); }
+      }
     }
-  }
-  return key;
+    return key;
+  };
+  const key = scan('=', 1);
+  // Dashes turn up in ordinary text too, so only trust a line holding at least two letter-name pairs.
+  return key.length ? key : scan('[-–—]', 2);
 }
 
-function parseMonthYear(xml) {
+// From the document itself, else from a file name such as "JAN 2027 STAFF ROSTER.docx".
+function parseMonthYear(xml, fileName = '') {
   const text = paragraphText(xml).join('\n').toUpperCase();
   const my = text.match(new RegExp(`(${MONTHS.join('|')})\\s+(\\d{4})`));
-  return { month: my ? MONTHS.indexOf(my[1]) : null, year: my ? Number(my[2]) : null };
+  if (my) return { month: MONTHS.indexOf(my[1]), year: Number(my[2]) };
+  const short = MONTHS.map((m) => m.slice(0, 3));
+  const named = fileName.toUpperCase().match(new RegExp(`(?<![A-Z])(${MONTHS.join('|')}|SEPT|${short.join('|')})(?![A-Z])[\\s_.,'-]*(20\\d{2})`));
+  return named ? { month: short.indexOf(named[1].slice(0, 3)), year: Number(named[2]) } : { month: null, year: null };
 }
 
 // Hours written as "AM = 7.00 AM TO 3.00 PM" / "PM = 3.00 PM TO 7.30 PM".
@@ -112,6 +124,13 @@ function hoursForLabel(xml, label) {
   const h = m && HOURS.exec(m[1]);
   return h ? { start: to24(h[1], h[2], h[3]), end: to24(h[4], h[5], h[6]), hoursText: h[0].toUpperCase() } : null;
 }
+
+// A heading cell may be just "MORNING" or carry more: "MORNING SHIFT (Time: 8:00am- 3:00pm)".
+const groupWord = (text) => Object.keys(GROUP_WORDS).find((w) => new RegExp(`^\\s*${w}\\b`, 'i').test(text));
+const hoursIn = (text) => {
+  const m = HOURS.exec(text || '');
+  return m ? { start: to24(m[1], m[2], m[3]), end: to24(m[4], m[5], m[6]), hoursText: m[0].toUpperCase() } : null;
+};
 
 // --- Layout 1: one row per day, shift columns spanned across the header. ---
 function parseRowPerDay(table, key) {
@@ -130,7 +149,7 @@ function parseRowPerDay(table, key) {
     const isDataRow = groups && Number.isInteger(dayVal) && dayVal >= 1 && dayVal <= 31 && WEEKDAY.test(cols[dayCol] || '');
 
     if (!groups) {
-      if (!cells.some((c) => GROUP_WORDS[c.text.trim().toUpperCase()])) continue;
+      if (!cells.some((c) => groupWord(c.text))) continue;
       groups = [];
       let col = 0;
       for (const c of cells) {
@@ -138,7 +157,10 @@ function parseRowPerDay(table, key) {
         const up = label.toUpperCase();
         if (/DATE/.test(up)) dateCol = col;
         else if (/^DAY\b/.test(up) || up === 'DAY') dayCol = col;
-        else if (GROUP_WORDS[up]) groups.push({ label, type: GROUP_WORDS[up], colStart: col, span: c.span, start: '', end: '', hoursText: '' });
+        else if (groupWord(up)) {
+          const word = groupWord(up);
+          groups.push({ label: word, type: GROUP_WORDS[word], colStart: col, span: c.span, start: '', end: '', hoursText: '', ...(word === 'OFF' ? {} : hoursIn(label)) });
+        }
         col += c.span;
       }
       if (!groups.length) { groups = null; }
@@ -153,8 +175,7 @@ function parseRowPerDay(table, key) {
       rows.push({ day: dayVal, weekday: cols[dayCol], byGroup });
     } else if (HOURS.test(cols.join(' '))) {
       for (const g of groups) {
-        const m = HOURS.exec(cols[g.colStart] || '');
-        if (m) { g.start = to24(m[1], m[2], m[3]); g.end = to24(m[4], m[5], m[6]); g.hoursText = m[0].toUpperCase(); }
+        Object.assign(g, hoursIn(cols[g.colStart]));
       }
     }
   }
@@ -220,7 +241,7 @@ export async function readRosterDocx(file) {
 
   const key = parseKey(xml);
   if (!key.length) throw new Error('Could not find the staff key (e.g. "A=Grace, B=Mariam") in this document.');
-  const { month, year } = parseMonthYear(xml);
+  const { month, year } = parseMonthYear(xml, file.name);
 
   const weekly = /\bWEEK\s*1\b/i.test(table) && /\bWEEK\s*2\b/i.test(table);
   const { groups, rows } = weekly ? parseWeeklyGrid(xml, table, key, month, year) : parseRowPerDay(table, key);

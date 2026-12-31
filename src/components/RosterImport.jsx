@@ -140,7 +140,7 @@ export default function RosterImport({ open, onClose, roster, presets, onDone })
         <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center hover:border-brand-500 hover:bg-brand-50/40">
           <FileUp className="h-7 w-7 text-brand-700" />
           <span className="font-semibold">{reading ? 'Reading…' : parsed ? 'Choose a different file' : 'Choose the roster file'}</span>
-          <span className="text-sm text-slate-500">A typed roster as a Word (.docx) or PDF file (or one downloaded from here), laid out with a key like A=Grace, a row per day and MORNING / NIGHT / OFF columns. Scans and photos can't be read.</span>
+          <span className="text-sm text-slate-500">A typed roster as a Word (.docx) or PDF file (or one downloaded from here), laid out with a key like A=Grace (or A-Grace), a row per day and MORNING / NIGHT / OFF columns. Scans and photos can't be read.</span>
           <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,.pdf" className="sr-only" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
@@ -171,7 +171,7 @@ export default function RosterImport({ open, onClose, roster, presets, onDone })
                         <input type="time" className="input w-auto" aria-label={`${g.label} start`} value={g.start} onChange={(e) => setGroup(i, { start: e.target.value })} />
                         <span className="text-slate-400">to</span>
                         <input type="time" className="input w-auto" aria-label={`${g.label} end`} value={g.end} onChange={(e) => setGroup(i, { end: e.target.value })} />
-                        {g.hoursText && <span className="text-xs text-slate-500">PDF says {g.hoursText}</span>}
+                        {g.hoursText && <span className="text-xs text-slate-500">File says {g.hoursText}</span>}
                       </>
                     )}
                   </div>

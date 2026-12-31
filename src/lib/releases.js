@@ -3,6 +3,12 @@
 // `adminHasOwn`: a staff item that admins don't need, because there is an admin version.
 export const RELEASES = [
   {
+    id: '2026-12-31',
+    items: [
+      { audience: 'admin', title: 'Word rosters typed your way now import', text: 'Keys like A-ROSE and headings with their hours are read. Open the roster, then Import.', to: '/admin/rosters' },
+    ],
+  },
+  {
     id: '2026-12-29c',
     items: [
       { audience: 'admin', area: 'pay', title: 'Check the payroll before saving', text: 'After uploading, edit any name or figure, choose the staff member, then save.', to: '/admin/payroll?tab=compensation&import=1' },
